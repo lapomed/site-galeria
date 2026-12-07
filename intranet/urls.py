@@ -33,6 +33,8 @@ urlpatterns = [
     path("itens/<int:pk>/editar/", views.item_edit, name="item_edit"),
     path("itens/<int:pk>/excluir/", views.item_delete, name="item_delete"),
     path("itens/<int:pk>/celula/", views.item_cell_update, name="item_cell_update"),
+    path("itens/mover/", views.item_move, name="item_move"),
+    path("quadros/<slug:slug>/kanban/", views.board_kanban, name="board_kanban"),
 
     # Calendário
     path("calendario/", views.calendar, name="calendar"),

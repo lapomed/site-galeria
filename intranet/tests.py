@@ -414,3 +414,43 @@ class ItemViewTests(TestCase):
         r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
                              {"field": "status_key", "value": "inexistente"})
         self.assertEqual(r.status_code, 400)
+
+
+class KanbanMoveTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.b = Board.objects.create(name="Q")
+        for i, spec in enumerate([
+            {"key": "todo", "title": "A fazer", "color": "#6b7280"},
+            {"key": "doing", "title": "Fazendo", "color": "#f0c300"},
+        ]):
+            StatusLabel.objects.create(board=self.b, order=i, **spec)
+        self.g = Group.objects.create(board=self.b, name="Geral")
+        self.i1 = Item.objects.create(board=self.b, group=self.g, name="I1", status_key="todo")
+        self.client.force_login(self.manager)
+
+    def test_kanban_groups_by_status(self):
+        html = self.client.get(reverse("intranet:board_kanban", args=[self.b.slug])).content.decode()
+        self.assertIn("A fazer", html)
+        self.assertIn("Fazendo", html)
+        self.assertIn("I1", html)
+
+    def test_move_changes_status_and_order(self):
+        r = self.client.post(reverse("intranet:item_move"),
+            data=json.dumps({"item_id": self.i1.pk, "status_key": "doing", "ordered_ids": [self.i1.pk]}),
+            content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.i1.refresh_from_db()
+        self.assertEqual(self.i1.status_key, "doing")
+
+    def test_move_rejects_foreign_status(self):
+        r = self.client.post(reverse("intranet:item_move"),
+            data=json.dumps({"item_id": self.i1.pk, "status_key": "zzz", "ordered_ids": [self.i1.pk]}),
+            content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_move_rejects_bad_payload(self):
+        r = self.client.post(reverse("intranet:item_move"),
+            data="{not json", content_type="application/json")
+        self.assertEqual(r.status_code, 400)

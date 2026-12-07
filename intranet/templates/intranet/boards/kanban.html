@@ -1,0 +1,61 @@
+{% extends 'intranet/base_intranet.html' %}
+{% block title %}{{ board.name }} — Kanban | Intranet{% endblock %}
+{% block page_title %}{{ board.name }}{% endblock %}
+{% block content %}
+{% include 'intranet/boards/_tabs.html' %}
+
+<p class="text-sm text-gray-500 mb-4">Arraste os cards entre as colunas para mudar o status.</p>
+
+<div class="flex gap-4 overflow-x-auto pb-2" id="board">
+  {% if orphans %}
+  <div class="w-72 flex-shrink-0 bg-gray-50 rounded-xl border border-gray-200 flex flex-col">
+    <div class="px-4 py-3 border-b border-gray-200 flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-gray-300"></span>
+      <h2 class="font-serif text-gray-900 text-sm">Sem status</h2>
+      <span class="text-xs text-gray-400">{{ orphans|length }}</span>
+    </div>
+    <div class="p-3 space-y-2 min-h-[120px] flex-1 kanban-col" data-status="">
+      {% for item in orphans %}{% include 'intranet/boards/_card.html' %}{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% for col in columns %}
+  <div class="w-72 flex-shrink-0 bg-gray-50 rounded-xl border border-gray-200 flex flex-col">
+    <div class="px-4 py-3 border-b border-gray-200 flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full" style="background:{{ col.label.color }}"></span>
+      <h2 class="font-serif text-gray-900 text-sm">{{ col.label.title }}</h2>
+      <span class="text-xs text-gray-400">{{ col.items|length }}</span>
+    </div>
+    <div class="p-3 space-y-2 min-h-[120px] flex-1 kanban-col" data-status="{{ col.label.key }}">
+      {% for item in col.items %}{% include 'intranet/boards/_card.html' %}{% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function(){
+  var dragged=null;
+  function getCsrf(){var m=document.cookie.match(/csrftoken=([^;]+)/);return m?m[1]:'';}
+  document.querySelectorAll('.kanban-card').forEach(function(c){
+    c.addEventListener('dragstart',function(){dragged=c;setTimeout(function(){c.classList.add('opacity-40');},0);});
+    c.addEventListener('dragend',function(){c.classList.remove('opacity-40');dragged=null;});
+  });
+  document.querySelectorAll('.kanban-col').forEach(function(col){
+    col.addEventListener('dragover',function(e){e.preventDefault();
+      var after=null,cards=[].slice.call(col.querySelectorAll('.kanban-card:not(.opacity-40)'));
+      for(var i=0;i<cards.length;i++){var r=cards[i].getBoundingClientRect();if(e.clientY<r.top+r.height/2){after=cards[i];break;}}
+      if(dragged){ if(after){col.insertBefore(dragged,after);}else{col.appendChild(dragged);} }
+    });
+    col.addEventListener('drop',function(e){e.preventDefault();if(!dragged)return;
+      var status=col.getAttribute('data-status');
+      var ids=[].slice.call(col.querySelectorAll('.kanban-card')).map(function(x){return parseInt(x.getAttribute('data-id'),10);});
+      fetch("{% url 'intranet:item_move' %}",{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':getCsrf()},
+        body:JSON.stringify({item_id:parseInt(dragged.getAttribute('data-id'),10),status_key:status,ordered_ids:ids})});
+    });
+  });
+})();
+</script>
+{% endblock %}

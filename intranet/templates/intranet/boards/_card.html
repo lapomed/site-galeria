@@ -1,0 +1,13 @@
+{# Card de item na visão Kanban. Espera: item. #}
+<div class="kanban-card bg-white rounded-lg border border-gray-200 p-3 shadow-sm cursor-move" draggable="true" data-id="{{ item.pk }}">
+  <a href="{% url 'intranet:item_edit' item.pk %}" class="block font-medium text-sm text-gray-800 hover:text-lapomed-gold">{{ item.name }}</a>
+  <div class="flex items-center justify-between mt-2">
+    <span class="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full
+      {% if item.priority == 'alta' %}bg-red-100 text-red-700{% elif item.priority == 'media' %}bg-yellow-100 text-yellow-700{% else %}bg-gray-100 text-gray-600{% endif %}">{{ item.get_priority_display }}</span>
+    {% if item.due_date %}<span class="text-[11px] text-gray-400">{{ item.due_date|date:'d/m' }}</span>{% endif %}
+  </div>
+  {% if item.assignees.all %}
+  <div class="flex -space-x-1 mt-2">
+    {% for a in item.assignees.all %}<span title="{{ a.get_full_name|default:a.username }}" class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-[10px] flex items-center justify-center border border-white">{{ a.get_full_name|default:a.username|slice:':1'|upper }}</span>{% endfor %}
+  </div>{% endif %}
+</div>

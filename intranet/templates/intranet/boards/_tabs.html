@@ -1,0 +1,9 @@
+{# Abas de visão do quadro. 'view' no contexto decide a ativa. #}
+<div class="flex gap-1 border-b border-gray-200 mb-5 text-sm">
+  <a href="{% url 'intranet:board_detail' board.slug %}"
+     class="px-4 py-2 {% if view == 'tabela' %}border-b-2 border-lapomed-gold font-medium text-gray-900{% else %}text-gray-500 hover:text-gray-800{% endif %}">Tabela</a>
+  <a href="{% url 'intranet:board_kanban' board.slug %}"
+     class="px-4 py-2 {% if view == 'kanban' %}border-b-2 border-lapomed-gold font-medium text-gray-900{% else %}text-gray-500 hover:text-gray-800{% endif %}">Kanban</a>
+  <span class="px-4 py-2 text-gray-300" title="Em breve">Timeline</span>
+  <span class="px-4 py-2 text-gray-300" title="Em breve">Calendário</span>
+</div>

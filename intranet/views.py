@@ -393,6 +393,55 @@ def item_cell_update(request, pk):
     return _render_item_cell(request, item, field)
 
 
+@menu_required("tarefas")
+def board_kanban(request, slug):
+    board = _board_with_data(slug)
+    by_status = {}
+    for group in board.groups.all():
+        for item in group.items.all():
+            by_status.setdefault(item.status_key, []).append(item)
+    labels = list(board.status_labels.all())
+    known = {s.key for s in labels}
+    columns = [{"label": s, "items": by_status.get(s.key, [])} for s in labels]
+    orphans = [i for key, items in by_status.items() if key not in known for i in items]
+    return render(request, "intranet/boards/kanban.html", {
+        "board": board, "columns": columns, "orphans": orphans,
+        "nav": "tarefas", "view": "kanban",
+    })
+
+
+@menu_required("tarefas")
+@require_POST
+def item_move(request):
+    """JSON {item_id, status_key?, group_id?, ordered_ids:[...]} — move/reordena no MESMO board."""
+    try:
+        data = json.loads(request.body or "{}")
+        item_id = int(data["item_id"])
+        ordered_ids = [int(i) for i in data.get("ordered_ids", [])]
+    except (ValueError, KeyError, TypeError):
+        return JsonResponse({"ok": False, "error": "payload inválido"}, status=400)
+    item = get_object_or_404(Item, pk=item_id)
+    board = item.board
+    status_key = data.get("status_key")
+    group_id = data.get("group_id")
+    if status_key and not board.status_labels.filter(key=status_key).exists():
+        return JsonResponse({"ok": False, "error": "status inválido"}, status=400)
+    if group_id and not board.groups.filter(pk=group_id).exists():
+        return JsonResponse({"ok": False, "error": "grupo inválido"}, status=400)
+    with transaction.atomic():
+        if status_key:
+            item.status_key = status_key
+        if group_id:
+            item.group_id = int(group_id)
+        item.save(update_fields=["status_key", "group", "updated_at"])
+        # reordena apenas itens do mesmo board
+        board_item_ids = set(board.items.values_list("pk", flat=True))
+        for i, iid in enumerate(ordered_ids):
+            if iid in board_item_ids:
+                Item.objects.filter(pk=iid).update(order=i)
+    return JsonResponse({"ok": True})
+
+
 # ---------------------------------------------------------------------------
 # Calendário
 # ---------------------------------------------------------------------------

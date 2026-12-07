@@ -16,10 +16,7 @@
   <a href="{% url 'intranet:board_edit' board.slug %}" class="text-sm text-gray-500 hover:text-lapomed-gold">⚙ Configurar</a>
 </div>
 
-<div class="flex gap-1 border-b border-gray-200 mb-5 text-sm">
-  <span class="px-4 py-2 border-b-2 border-lapomed-gold font-medium text-gray-900">Tabela</span>
-  {% include 'intranet/boards/_tabs_extra.html' %}
-</div>
+{% include 'intranet/boards/_tabs.html' %}
 
 {% include 'intranet/boards/_table.html' %}
 {% endblock %}
