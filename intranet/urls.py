@@ -34,6 +34,7 @@ urlpatterns = [
     path("itens/<int:pk>/excluir/", views.item_delete, name="item_delete"),
     path("itens/<int:pk>/celula/", views.item_cell_update, name="item_cell_update"),
     path("itens/mover/", views.item_move, name="item_move"),
+    path("itens/<int:pk>/updates/", views.item_updates, name="item_updates"),
     path("quadros/<slug:slug>/kanban/", views.board_kanban, name="board_kanban"),
 
     # Calendário

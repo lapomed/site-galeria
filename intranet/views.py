@@ -394,6 +394,17 @@ def item_cell_update(request, pk):
 
 
 @menu_required("tarefas")
+def item_updates(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    if request.method == "POST":
+        body = (request.POST.get("body") or "").strip()
+        if body:
+            Update.objects.create(item=item, author=request.user, body=body)
+    return render(request, "intranet/boards/_updates.html",
+                  {"item": item, "updates": item.updates.select_related("author")})
+
+
+@menu_required("tarefas")
 def board_kanban(request, slug):
     board = _board_with_data(slug)
     by_status = {}

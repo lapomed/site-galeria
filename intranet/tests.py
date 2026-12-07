@@ -454,3 +454,32 @@ class KanbanMoveTests(TestCase):
         r = self.client.post(reverse("intranet:item_move"),
             data="{not json", content_type="application/json")
         self.assertEqual(r.status_code, 400)
+
+
+class ItemUpdatesTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.b = Board.objects.create(name="Q")
+        self.g = Group.objects.create(board=self.b, name="Geral")
+        self.item = Item.objects.create(board=self.b, group=self.g, name="Item 1")
+        self.client.force_login(self.manager)
+
+    def test_post_update_creates_and_lists(self):
+        r = self.client.post(reverse("intranet:item_updates", args=[self.item.pk]),
+                             {"body": "Primeiro comentário"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.item.updates.count(), 1)
+        self.assertEqual(self.item.updates.first().author, self.manager)
+        self.assertContains(r, "Primeiro comentário")
+
+    def test_get_lists_in_order(self):
+        Update.objects.create(item=self.item, author=self.manager, body="Um")
+        Update.objects.create(item=self.item, author=self.manager, body="Dois")
+        html = self.client.get(reverse("intranet:item_updates", args=[self.item.pk])).content.decode()
+        self.assertLess(html.index("Um"), html.index("Dois"))
+
+    def test_empty_body_creates_nothing(self):
+        r = self.client.post(reverse("intranet:item_updates", args=[self.item.pk]), {"body": "   "})
+        self.assertEqual(self.item.updates.count(), 0)
+        self.assertEqual(r.status_code, 200)

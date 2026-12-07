@@ -1,0 +1,27 @@
+{# Thread de comentários de um item. Espera: item, updates. #}
+<div id="updates-{{ item.pk }}">
+  <div class="space-y-3 mb-4">
+    {% for u in updates %}
+    <div class="flex gap-2">
+      <span class="w-7 h-7 rounded-full bg-[#1e3a5f] text-white text-[11px] flex items-center justify-center flex-shrink-0">
+        {{ u.author.get_full_name|default:u.author.username|slice:':1'|upper }}</span>
+      <div>
+        <div class="text-xs text-gray-500">
+          <span class="font-medium text-gray-700">{{ u.author.get_full_name|default:u.author.username|default:'—' }}</span>
+          · {{ u.created_at|date:'d/m/Y H:i' }}
+        </div>
+        <p class="text-sm text-gray-800 whitespace-pre-line">{{ u.body }}</p>
+      </div>
+    </div>
+    {% empty %}
+    <p class="text-sm text-gray-400">Nenhum comentário ainda.</p>
+    {% endfor %}
+  </div>
+  <form hx-post="{% url 'intranet:item_updates' item.pk %}" hx-target="#updates-{{ item.pk }}" hx-swap="outerHTML"
+        hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+        class="flex items-start gap-2" x-data @htmx:after-request="$event.detail.successful && $el.reset()">
+    <textarea name="body" rows="2" placeholder="Escreva um comentário…"
+              class="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none"></textarea>
+    <button type="submit" class="bg-lapomed-gold hover:brightness-95 text-gray-900 font-bold text-sm px-4 py-2 rounded-lg">Enviar</button>
+  </form>
+</div>
