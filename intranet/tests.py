@@ -1,12 +1,17 @@
 import json
 
+from django.apps import apps
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Event, EventRegistration, NavItem
-from .models import Task, IntranetAccess
+from .models import (
+    Task, IntranetAccess,
+    Board, StatusLabel, Group, Item, Update, seed_default_board,
+)
 
 
 class IntranetAccessTests(TestCase):
@@ -291,3 +296,45 @@ class MenuManagementTests(TestCase):
         r = self.client.post(reverse("intranet:menu_delete", args=[item.pk]))
         self.assertEqual(r.status_code, 302)
         self.assertFalse(NavItem.objects.filter(pk=item.pk).exists())
+
+
+class BoardModelTests(TestCase):
+    def test_board_slug_is_generated_and_unique(self):
+        b1 = Board.objects.create(name="Projeto Maresias")
+        b2 = Board.objects.create(name="Projeto Maresias")
+        self.assertEqual(b1.slug, "projeto-maresias")
+        self.assertNotEqual(b2.slug, b1.slug)
+
+    def test_statuslabel_unique_per_board(self):
+        b = Board.objects.create(name="Q")
+        StatusLabel.objects.create(board=b, key="todo", title="A fazer", color="#6b7280")
+        with transaction.atomic():
+            with self.assertRaises(IntegrityError):
+                StatusLabel.objects.create(board=b, key="todo", title="Dup", color="#000000")
+
+    def test_group_and_item_ordering(self):
+        b = Board.objects.create(name="Q")
+        g = Group.objects.create(board=b, name="Geral", order=0)
+        i2 = Item.objects.create(board=b, group=g, name="Segundo", order=2)
+        i1 = Item.objects.create(board=b, group=g, name="Primeiro", order=1)
+        self.assertEqual(list(b.items.all()), [i1, i2])
+
+    def test_seed_default_board_copies_tasks(self):
+        # a data migration 0006 cria o board vazio no banco de teste; partimos limpos
+        Board.objects.filter(slug="tarefas-gerais").delete()
+        u = User.objects.create_user("t1", password="x")
+        t = Task.objects.create(title="Fazer X", priority="alta", status="doing", created_by=u)
+        t.assignees.add(u)
+        seed_default_board(apps)
+        board = Board.objects.get(slug="tarefas-gerais")
+        self.assertEqual(board.status_labels.count(), 3)
+        item = board.items.get(name="Fazer X")
+        self.assertEqual(item.status_key, "doing")
+        self.assertEqual(item.priority, "alta")
+        self.assertIn(u, item.assignees.all())
+
+    def test_seed_is_idempotent(self):
+        Board.objects.filter(slug="tarefas-gerais").delete()
+        seed_default_board(apps)
+        seed_default_board(apps)
+        self.assertEqual(Board.objects.filter(slug="tarefas-gerais").count(), 1)

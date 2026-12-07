@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils.text import slugify
 
 
 class IntranetAccess(models.Model):
@@ -113,3 +114,195 @@ class Task(models.Model):
 
     def __str__(self):
         return self.title
+
+
+# ---------------------------------------------------------------------------
+# Gerenciador de quadros (estilo Monday) — v1 híbrida
+# ---------------------------------------------------------------------------
+PRIORITY_CHOICES = [
+    ('baixa', 'Baixa'),
+    ('media', 'Média'),
+    ('alta', 'Alta'),
+]
+
+# Paleta sóbria dos status padrão de um quadro novo / da migração.
+DEFAULT_STATUS_LABELS = [
+    {"key": "todo", "title": "A fazer", "color": "#6b7280", "is_done": False},
+    {"key": "doing", "title": "Fazendo", "color": "#f0c300", "is_done": False},
+    {"key": "done", "title": "Concluído", "color": "#3f7d5c", "is_done": True},
+]
+
+
+class Board(models.Model):
+    name = models.CharField(max_length=200, verbose_name="Nome")
+    slug = models.SlugField(max_length=220, unique=True, blank=True)
+    description = models.TextField(blank=True, verbose_name="Descrição")
+    color = models.CharField(max_length=7, default="#f0c300", verbose_name="Cor")
+    related_project = models.ForeignKey(
+        'core.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='boards', verbose_name="Projeto relacionado",
+    )
+    related_event = models.ForeignKey(
+        'core.Event', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='boards', verbose_name="Evento relacionado",
+    )
+    order = models.IntegerField(default=0)
+    archived = models.BooleanField(default=False, verbose_name="Arquivado")
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='boards_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = "Quadro"
+        verbose_name_plural = "Quadros"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = slugify(self.name) or "quadro"
+            candidate = base
+            n = 2
+            qs = Board.objects.exclude(pk=self.pk)
+            while qs.filter(slug=candidate).exists():
+                candidate = f"{base}-{n}"
+                n += 1
+            self.slug = candidate
+        super().save(*args, **kwargs)
+
+
+class StatusLabel(models.Model):
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name='status_labels')
+    key = models.SlugField(max_length=50)
+    title = models.CharField(max_length=60, verbose_name="Rótulo")
+    color = models.CharField(max_length=7, default="#6b7280", verbose_name="Cor")
+    order = models.IntegerField(default=0)
+    is_done = models.BooleanField(default=False, verbose_name="É 'concluído'")
+
+    class Meta:
+        ordering = ['order']
+        unique_together = (('board', 'key'),)
+        verbose_name = "Rótulo de status"
+        verbose_name_plural = "Rótulos de status"
+
+    def __str__(self):
+        return f"{self.title} ({self.board_id})"
+
+
+class Group(models.Model):
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name='groups')
+    name = models.CharField(max_length=200, verbose_name="Grupo")
+    color = models.CharField(max_length=7, default="#9aa0a6", verbose_name="Cor")
+    order = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['order']
+        verbose_name = "Grupo"
+        verbose_name_plural = "Grupos"
+
+    def __str__(self):
+        return self.name
+
+
+class Item(models.Model):
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name='items')
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name='items')
+    name = models.CharField(max_length=200, verbose_name="Item")
+    description = models.TextField(blank=True, verbose_name="Descrição")
+    status_key = models.SlugField(max_length=50, blank=True, verbose_name="Status")
+    assignees = models.ManyToManyField(
+        settings.AUTH_USER_MODEL, blank=True, related_name='board_items',
+        verbose_name="Responsáveis",
+    )
+    due_date = models.DateField(null=True, blank=True, verbose_name="Prazo")
+    priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default='media', verbose_name="Prioridade")
+    related_project = models.ForeignKey(
+        'core.Project', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='board_items', verbose_name="Projeto relacionado",
+    )
+    related_event = models.ForeignKey(
+        'core.Event', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='board_items', verbose_name="Evento relacionado",
+    )
+    order = models.IntegerField(default=0)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='board_items_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', '-created_at']
+        verbose_name = "Item"
+        verbose_name_plural = "Itens"
+
+    def __str__(self):
+        return self.name
+
+
+class Update(models.Model):
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='updates')
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='board_updates',
+    )
+    body = models.TextField(verbose_name="Comentário")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+        verbose_name = "Comentário"
+        verbose_name_plural = "Comentários"
+
+    def __str__(self):
+        return f"Update #{self.pk} de {self.author_id}"
+
+
+def seed_default_board(apps):
+    """Cria o quadro padrão 'Tarefas gerais' e migra os Task existentes para itens.
+
+    Idempotente: se o board de slug 'tarefas-gerais' já existe, não faz nada.
+    Recebe ``apps`` (registro de models) para ser seguro dentro de migrations.
+    """
+    Board = apps.get_model("intranet", "Board")
+    StatusLabel = apps.get_model("intranet", "StatusLabel")
+    Group = apps.get_model("intranet", "Group")
+    Item = apps.get_model("intranet", "Item")
+    Task = apps.get_model("intranet", "Task")
+
+    if Board.objects.filter(slug="tarefas-gerais").exists():
+        return
+
+    first_super = None
+    try:
+        User = apps.get_model("auth", "User")
+        first_super = User.objects.filter(is_superuser=True).order_by("pk").first()
+    except LookupError:
+        pass
+
+    board = Board.objects.create(
+        name="Tarefas gerais", slug="tarefas-gerais",
+        description="Quadro padrão criado a partir das tarefas existentes.",
+        created_by=first_super,
+    )
+    for i, spec in enumerate(DEFAULT_STATUS_LABELS):
+        StatusLabel.objects.create(board=board, order=i, **spec)
+    group = Group.objects.create(board=board, name="Geral", order=0)
+
+    for task in Task.objects.all().order_by("order", "created_at"):
+        item = Item.objects.create(
+            board=board, group=group,
+            name=task.title, description=task.description or "",
+            status_key=task.status, priority=task.priority,
+            due_date=task.due_date,
+            related_event=task.related_event, related_project=task.related_project,
+            order=task.order, created_by=task.created_by,
+        )
+        item.assignees.set(task.assignees.all())
+        # preserva a data original (auto_now_add sobrescreve no create)
+        Item.objects.filter(pk=item.pk).update(created_at=task.created_at)
