@@ -17,7 +17,7 @@
       <h2 class="font-serif text-lg text-gray-900">{{ b.name }}</h2>
     </div>
     {% if b.description %}<p class="text-sm text-gray-500 line-clamp-2">{{ b.description }}</p>{% endif %}
-    <p class="text-xs text-gray-400 mt-3">{{ b.items.count }} item{{ b.items.count|pluralize:"s" }}</p>
+    <p class="text-xs text-gray-400 mt-3">{{ b.item_count }} item{{ b.item_count|pluralize:"s" }}</p>
   </a>
   {% endfor %}
 </div>

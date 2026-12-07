@@ -455,6 +455,21 @@ class KanbanMoveTests(TestCase):
             data="{not json", content_type="application/json")
         self.assertEqual(r.status_code, 400)
 
+    def test_move_to_sem_status_persists(self):
+        # i1 começa em 'todo'; soltar na coluna "Sem status" manda status_key=""
+        r = self.client.post(reverse("intranet:item_move"),
+            data=json.dumps({"item_id": self.i1.pk, "status_key": "", "ordered_ids": [self.i1.pk]}),
+            content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.i1.refresh_from_db()
+        self.assertEqual(self.i1.status_key, "")
+
+    def test_kanban_always_renders_sem_status_column(self):
+        # setUp não tem órfãos (i1 é 'todo'); a coluna-alvo precisa existir mesmo assim
+        html = self.client.get(reverse("intranet:board_kanban", args=[self.b.slug])).content.decode()
+        self.assertIn("Sem status", html)
+        self.assertIn('data-status=""', html)
+
 
 class ItemUpdatesTests(TestCase):
     def setUp(self):
@@ -533,3 +548,47 @@ class ReviewFixTests(TestCase):
         src = pathlib.Path("intranet/migrations/0006_seed_default_board.py").read_text(encoding="utf-8")
         self.assertNotIn("from intranet.models import", src)
         self.assertNotIn("import intranet.models", src)
+
+
+class MinorFixTests(TestCase):
+    """Minors da revisão final que viraram requisito (Kanban perfeito + qualidade)."""
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.client.force_login(self.manager)
+        self.b = Board.objects.create(name="Q")
+        StatusLabel.objects.create(board=self.b, key="todo", title="A fazer", color="#6b7280", order=0)
+        self.g = Group.objects.create(board=self.b, name="Geral")
+
+    # Minor — ItemForm valida status_key contra os rótulos do quadro
+    def test_item_form_rejects_foreign_status_key(self):
+        from intranet.forms import ItemForm
+        form = ItemForm(
+            data={"name": "X", "group": self.g.pk, "status_key": "zzz", "priority": "media"},
+            board=self.b)
+        self.assertFalse(form.is_valid())
+        self.assertIn("status_key", form.errors)
+
+    def test_item_form_accepts_known_and_empty_status_key(self):
+        from intranet.forms import ItemForm
+        known = ItemForm(
+            data={"name": "X", "group": self.g.pk, "status_key": "todo", "priority": "media"},
+            board=self.b)
+        self.assertTrue(known.is_valid(), known.errors)
+        empty = ItemForm(
+            data={"name": "Y", "group": self.g.pk, "status_key": "", "priority": "media"},
+            board=self.b)
+        self.assertTrue(empty.is_valid(), empty.errors)
+
+    # Minor — boards_list sem N+1 (contagem de itens não escala com nº de quadros)
+    def test_boards_list_query_count_is_constant(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        Board.objects.create(name="A")
+        with CaptureQueriesContext(connection) as c1:
+            self.client.get(reverse("intranet:boards_list"))
+        Board.objects.create(name="B")
+        Board.objects.create(name="C")
+        with CaptureQueriesContext(connection) as c2:
+            self.client.get(reverse("intranet:boards_list"))
+        self.assertEqual(len(c1.captured_queries), len(c2.captured_queries))

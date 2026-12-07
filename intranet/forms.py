@@ -112,12 +112,20 @@ class ItemForm(_StyledModelForm):
     def __init__(self, *args, **kwargs):
         board = kwargs.pop("board", None)
         super().__init__(*args, **kwargs)
+        self.board = board
         self.fields["due_date"].input_formats = ["%Y-%m-%d"]
         self.fields["assignees"].queryset = User.objects.filter(is_active=True).order_by("first_name", "username")
         for f in ("related_project", "related_event"):
             self.fields[f].required = False
         if board is not None:
             self.fields["group"].queryset = board.groups.all()
+
+    def clean_status_key(self):
+        key = self.cleaned_data.get("status_key", "") or ""
+        board = self.board or getattr(self.instance, "board", None)
+        if key and board is not None and not board.status_labels.filter(key=key).exists():
+            raise forms.ValidationError("Status inexistente neste quadro.")
+        return key
 
 
 class IntranetUserForm(_StyledModelForm):

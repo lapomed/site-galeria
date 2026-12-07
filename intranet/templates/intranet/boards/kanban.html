@@ -7,7 +7,6 @@
 <p class="text-sm text-gray-500 mb-4">Arraste os cards entre as colunas para mudar o status.</p>
 
 <div class="flex gap-4 overflow-x-auto pb-2" id="board">
-  {% if orphans %}
   <div class="w-72 flex-shrink-0 bg-gray-50 rounded-xl border border-gray-200 flex flex-col">
     <div class="px-4 py-3 border-b border-gray-200 flex items-center gap-2">
       <span class="w-2.5 h-2.5 rounded-full bg-gray-300"></span>
@@ -18,7 +17,6 @@
       {% for item in orphans %}{% include 'intranet/boards/_card.html' %}{% endfor %}
     </div>
   </div>
-  {% endif %}
   {% for col in columns %}
   <div class="w-72 flex-shrink-0 bg-gray-50 rounded-xl border border-gray-200 flex flex-col">
     <div class="px-4 py-3 border-b border-gray-200 flex items-center gap-2">

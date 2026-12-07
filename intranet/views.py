@@ -6,7 +6,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.forms import modelform_factory
 from django.http import JsonResponse, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -277,7 +277,9 @@ def _board_with_data(slug):
 
 @menu_required("tarefas")
 def boards_list(request):
-    boards = Board.objects.filter(archived=False).order_by("order", "name")
+    boards = (Board.objects.filter(archived=False)
+              .annotate(item_count=Count("items"))
+              .order_by("order", "name"))
     return render(request, "intranet/boards/list.html", {"boards": boards, "nav": "tarefas"})
 
 
@@ -455,14 +457,16 @@ def item_move(request):
         return JsonResponse({"ok": False, "error": "payload inválido"}, status=400)
     item = get_object_or_404(Item, pk=item_id)
     board = item.board
-    status_key = data.get("status_key")
+    status_provided = "status_key" in data
+    status_key = (data.get("status_key") or "")
     group_id = data.get("group_id")
+    # "" = coluna "Sem status" (limpa o status); valor não-vazio precisa existir no quadro
     if status_key and not board.status_labels.filter(key=status_key).exists():
         return JsonResponse({"ok": False, "error": "status inválido"}, status=400)
     if group_id and not board.groups.filter(pk=group_id).exists():
         return JsonResponse({"ok": False, "error": "grupo inválido"}, status=400)
     with transaction.atomic():
-        if status_key:
+        if status_provided:
             item.status_key = status_key
         if group_id:
             item.group_id = int(group_id)
