@@ -483,3 +483,53 @@ class ItemUpdatesTests(TestCase):
         r = self.client.post(reverse("intranet:item_updates", args=[self.item.pk]), {"body": "   "})
         self.assertEqual(self.item.updates.count(), 0)
         self.assertEqual(r.status_code, 200)
+
+
+class ReviewFixTests(TestCase):
+    """Reproduz os achados Important da revisão final."""
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.client.force_login(self.manager)
+        self.b = Board.objects.create(name="Q")
+        StatusLabel.objects.create(board=self.b, key="todo", title="A fazer", color="#6b7280", order=0)
+        StatusLabel.objects.create(board=self.b, key="done", title="Concluído", color="#3f7d5c", is_done=True, order=1)
+        self.g = Group.objects.create(board=self.b, name="Geral")
+        self.item = Item.objects.create(board=self.b, group=self.g, name="Item 1", status_key="todo")
+
+    # Important #1 — dashboard/calendário refletem Itens
+    def test_dashboard_counts_items(self):
+        Item.objects.create(board=self.b, group=self.g, name="Pronto", status_key="done")
+        counts = self.client.get(reverse("intranet:dashboard")).context["counts"]
+        self.assertEqual(counts["abertos"], 1)   # Item 1 (todo)
+        self.assertEqual(counts["concluidos"], 1) # Pronto (done)
+
+    def test_calendar_feed_includes_open_item(self):
+        from datetime import date
+        self.item.due_date = date(2030, 5, 1)
+        self.item.save()
+        data = json.loads(self.client.get(reverse("intranet:calendar_feed")).content)
+        self.assertTrue(any("Item 1" in d["title"] for d in data))
+
+    # Important #3 (promovido de Minor) — item_cell_update valida name/due_date
+    def test_cell_update_rejects_overlong_name(self):
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "name", "value": "x" * 201})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cell_update_rejects_empty_name(self):
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "name", "value": "   "})
+        self.assertEqual(r.status_code, 400)
+
+    def test_cell_update_rejects_invalid_due_date(self):
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "due_date", "value": "2030-13-40"})
+        self.assertEqual(r.status_code, 400)
+
+    # Important #2 — migration 0006 auto-contida (não importa código vivo)
+    def test_migration_0006_is_self_contained(self):
+        import pathlib
+        src = pathlib.Path("intranet/migrations/0006_seed_default_board.py").read_text(encoding="utf-8")
+        self.assertNotIn("from intranet.models import", src)
+        self.assertNotIn("import intranet.models", src)

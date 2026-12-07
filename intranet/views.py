@@ -6,6 +6,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.db import transaction
+from django.db.models import Q
 from django.forms import modelform_factory
 from django.http import JsonResponse, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -96,19 +97,30 @@ def logout_view(request):
 # ---------------------------------------------------------------------------
 # Painel
 # ---------------------------------------------------------------------------
+def _done_item_q():
+    """Q que casa itens cujo (board, status_key) é um StatusLabel 'is_done'."""
+    q = Q()
+    for board_id, key in StatusLabel.objects.filter(is_done=True).values_list("board_id", "key"):
+        q |= Q(board_id=board_id, status_key=key)
+    return q
+
+
 @intranet_required
 def dashboard(request):
     now = timezone.now()
-    my_tasks = (Task.objects.filter(assignees=request.user)
-                .exclude(status="done").order_by("due_date", "-created_at")[:8])
-    upcoming_deadlines = (Task.objects.exclude(status="done")
-                          .filter(due_date__gte=now.date()).order_by("due_date")[:6])
+    done_q = _done_item_q()
+    open_items = Item.objects.exclude(done_q)  # exclude(Q()) não exclui nada => todos
+    done_count = Item.objects.filter(done_q).count() if done_q else 0
+    my_tasks = (open_items.filter(assignees=request.user)
+                .order_by("due_date", "-created_at")[:8])
+    upcoming_deadlines = (open_items.filter(due_date__gte=now.date())
+                          .order_by("due_date")[:6])
     upcoming_events = Event.objects.filter(start_at__gte=now).order_by("start_at")[:5]
     counts = {
-        "todo": Task.objects.filter(status="todo").count(),
-        "doing": Task.objects.filter(status="doing").count(),
-        "done": Task.objects.filter(status="done").count(),
-        "events": Event.objects.count(),
+        "abertos": open_items.count(),
+        "concluidos": done_count,
+        "quadros": Board.objects.filter(archived=False).count(),
+        "eventos": Event.objects.count(),
     }
     return render(request, "intranet/dashboard.html", {
         "my_tasks": my_tasks, "upcoming_deadlines": upcoming_deadlines,
@@ -386,8 +398,18 @@ def item_cell_update(request, pk):
     elif field == "priority":
         if value not in dict(PRIORITY_CHOICES):
             return HttpResponse("prioridade inválida", status=400)
+    elif field == "name":
+        value = value.strip()
+        if not value or len(value) > 200:
+            return HttpResponse("nome inválido", status=400)
     elif field == "due_date":
-        value = _parse_date(value) or None
+        if value.strip():
+            parsed = _parse_date(value)
+            if parsed is None:
+                return HttpResponse("data inválida", status=400)
+            value = parsed
+        else:
+            value = None
     setattr(item, field, value)
     item.save(update_fields=[field, "updated_at"])
     return _render_item_cell(request, item, field)
@@ -472,12 +494,12 @@ def calendar_feed(request):
             "url": f"/intranet/eventos/{e.pk}/editar/",
             "color": "#1e3a5f",
         })
-    for t in Task.objects.exclude(status="done").exclude(due_date__isnull=True):
+    for it in Item.objects.filter(due_date__isnull=False).exclude(_done_item_q()):
         items.append({
-            "title": "✓ " + t.title,
-            "start": t.due_date.isoformat(),
+            "title": "✓ " + it.name,
+            "start": it.due_date.isoformat(),
             "allDay": True,
-            "url": f"/intranet/tarefas/{t.pk}/editar/",
+            "url": f"/intranet/itens/{it.pk}/editar/",
             "color": "#f0c300",
             "textColor": "#1a1a1a",
         })
