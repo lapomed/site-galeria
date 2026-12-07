@@ -18,7 +18,7 @@ from core.models import (
     ResearchArea, CoalitvsGroup, CoalitvsMember, SocialLink, ContactInfo, LcpPage,
 )
 from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledModelForm, BoardForm, ItemForm
-from .models import Task, Board, StatusLabel, Group, Item, Update, DEFAULT_STATUS_LABELS
+from .models import Task, Board, StatusLabel, Group, Item, Update, DEFAULT_STATUS_LABELS, PRIORITY_CHOICES
 from .permissions import (
     intranet_required, manager_required, menu_required, is_manager,
     is_intranet_user, can_edit_content,
@@ -306,8 +306,91 @@ def board_detail(request, slug):
             item.status_label = status_map.get(item.status_key)  # None = "Sem status"
     return render(request, "intranet/boards/detail.html", {
         "board": board, "status_labels": board.status_labels.all(),
+        "priority_choices": PRIORITY_CHOICES,
         "nav": "tarefas", "view": "tabela",
     })
+
+
+ITEM_CELL_FIELDS = {"name", "status_key", "due_date", "priority", "description", "assignees"}
+
+
+def _render_item_cell(request, item, field):
+    item.status_label = {s.key: s for s in item.board.status_labels.all()}.get(item.status_key)
+    return render(request, "intranet/boards/_cell.html", {
+        "item": item, "field": field, "status_labels": item.board.status_labels.all(),
+        "priority_choices": PRIORITY_CHOICES,
+    })
+
+
+@menu_required("tarefas")
+@require_POST
+def item_create(request):
+    board = get_object_or_404(Board, pk=request.POST.get("board"))
+    group = get_object_or_404(Group, pk=request.POST.get("group"), board=board)
+    name = (request.POST.get("name") or "").strip()
+    if not name:
+        return HttpResponse("nome obrigatório", status=400)
+    first_label = board.status_labels.first()
+    item = Item.objects.create(
+        board=board, group=group, name=name,
+        status_key=first_label.key if first_label else "",
+        created_by=request.user,
+    )
+    item.status_label = first_label
+    if request.headers.get("HX-Request"):
+        return render(request, "intranet/boards/_row.html", {
+            "item": item, "board": board,
+            "status_labels": board.status_labels.all(), "priority_choices": PRIORITY_CHOICES,
+        })
+    messages.success(request, "Item criado.")
+    return redirect("intranet:board_detail", slug=board.slug)
+
+
+@menu_required("tarefas")
+def item_edit(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    form = ItemForm(request.POST or None, instance=item, board=item.board)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Item salvo.")
+        return redirect("intranet:board_detail", slug=item.board.slug)
+    return render(request, "intranet/boards/item_form.html",
+                  {"form": form, "item": item, "nav": "tarefas"})
+
+
+@menu_required("tarefas")
+@require_POST
+def item_delete(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    slug = item.board.slug
+    item.delete()
+    messages.success(request, "Item excluído.")
+    return redirect("intranet:board_detail", slug=slug)
+
+
+@menu_required("tarefas")
+@require_POST
+def item_cell_update(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    field = request.POST.get("field")
+    if field not in ITEM_CELL_FIELDS:
+        return HttpResponse("campo inválido", status=400)
+    value = request.POST.get("value", "")
+    if field == "assignees":
+        ids = [int(i) for i in request.POST.getlist("value") if str(i).isdigit()]
+        item.assignees.set(User.objects.filter(pk__in=ids))
+        return _render_item_cell(request, item, field)
+    if field == "status_key":
+        if value and not item.board.status_labels.filter(key=value).exists():
+            return HttpResponse("status inválido", status=400)
+    elif field == "priority":
+        if value not in dict(PRIORITY_CHOICES):
+            return HttpResponse("prioridade inválida", status=400)
+    elif field == "due_date":
+        value = _parse_date(value) or None
+    setattr(item, field, value)
+    item.save(update_fields=[field, "updated_at"])
+    return _render_item_cell(request, item, field)
 
 
 # ---------------------------------------------------------------------------

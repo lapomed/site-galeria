@@ -366,3 +366,51 @@ class BoardViewTests(TestCase):
         Item.objects.create(board=b, group=g, name="Tarefa A")
         html = self.client.get(reverse("intranet:board_detail", args=[b.slug])).content.decode()
         self.assertIn("Tarefa A", html)
+
+
+class ItemViewTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.colab = User.objects.create_user("c", password="x")
+        IntranetAccess.objects.create(user=self.colab, menu_tarefas=False)
+        self.b = Board.objects.create(name="Q")
+        for i, spec in enumerate([
+            {"key": "todo", "title": "A fazer", "color": "#6b7280"},
+            {"key": "doing", "title": "Fazendo", "color": "#f0c300"},
+        ]):
+            StatusLabel.objects.create(board=self.b, order=i, **spec)
+        self.g = Group.objects.create(board=self.b, name="Geral")
+        self.item = Item.objects.create(board=self.b, group=self.g, name="Item 1", status_key="todo")
+
+    def test_create_item_in_group(self):
+        self.client.force_login(self.manager)
+        self.client.post(reverse("intranet:item_create"),
+                         {"board": self.b.pk, "group": self.g.pk, "name": "Nova"})
+        self.assertTrue(Item.objects.filter(group=self.g, name="Nova").exists())
+
+    def test_cell_update_changes_single_field(self):
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "priority", "value": "alta"})
+        self.assertEqual(r.status_code, 200)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.priority, "alta")
+
+    def test_cell_update_rejects_unknown_field(self):
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "is_superuser", "value": "1"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_item_endpoints_require_tarefas_menu(self):
+        self.client.force_login(self.colab)
+        r = self.client.post(reverse("intranet:item_create"),
+                             {"board": self.b.pk, "group": self.g.pk, "name": "X"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_cell_update_rejects_unknown_status(self):
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": "status_key", "value": "inexistente"})
+        self.assertEqual(r.status_code, 400)

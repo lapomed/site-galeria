@@ -28,6 +28,12 @@ urlpatterns = [
     path("quadros/<slug:slug>/", views.board_detail, name="board_detail"),
     path("quadros/<slug:slug>/editar/", views.board_edit, name="board_edit"),
 
+    # Itens dos quadros
+    path("itens/novo/", views.item_create, name="item_create"),
+    path("itens/<int:pk>/editar/", views.item_edit, name="item_edit"),
+    path("itens/<int:pk>/excluir/", views.item_delete, name="item_delete"),
+    path("itens/<int:pk>/celula/", views.item_cell_update, name="item_cell_update"),
+
     # Calendário
     path("calendario/", views.calendar, name="calendar"),
     path("calendario/feed/", views.calendar_feed, name="calendar_feed"),

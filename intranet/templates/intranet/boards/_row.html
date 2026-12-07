@@ -1,0 +1,16 @@
+{# Uma linha (item) da visão Tabela. Espera: item, status_labels, priority_choices. #}
+<tr id="item-row-{{ item.pk }}" class="border-b border-gray-50 hover:bg-gray-50"
+    hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <td class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='name' %}</td>
+  <td id="cell-status-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='status_key' %}</td>
+  <td class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='assignees' %}</td>
+  <td id="cell-due-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='due_date' %}</td>
+  <td id="cell-priority-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='priority' %}</td>
+  <td class="px-4 py-2 text-right">
+    <form method="post" action="{% url 'intranet:item_delete' item.pk %}"
+          onsubmit="return confirm('Excluir este item?');" class="inline">
+      {% csrf_token %}
+      <button type="submit" class="text-gray-300 hover:text-red-500" title="Excluir">✕</button>
+    </form>
+  </td>
+</tr>

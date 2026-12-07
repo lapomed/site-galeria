@@ -1,0 +1,62 @@
+{# Conteúdo de uma célula editável. Usado na tabela e como resposta HTMX do item_cell_update.
+   Espera: item, field, status_labels (no contexto). #}
+{% if field == 'name' %}
+  <a href="{% url 'intranet:item_edit' item.pk %}" class="font-medium text-gray-800 hover:text-lapomed-gold">{{ item.name }}</a>
+
+{% elif field == 'status_key' %}
+  <div x-data="{open:false}" class="relative inline-block">
+    <button type="button" @click="open=!open" class="focus:outline-none">
+      {% if item.status_label %}
+        <span class="text-[11px] px-2 py-0.5 rounded-full text-white" style="background:{{ item.status_label.color }}">{{ item.status_label.title }}</span>
+      {% else %}
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Sem status</span>
+      {% endif %}
+    </button>
+    <div x-show="open" @click.outside="open=false" x-cloak
+         class="absolute z-20 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[140px]">
+      {% for s in status_labels %}
+      <button type="button" @click="open=false"
+              hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+              hx-vals='{"field":"status_key","value":"{{ s.key }}"}'
+              hx-target="#cell-status-{{ item.pk }}" hx-swap="innerHTML"
+              class="flex items-center gap-2 w-full px-3 py-1.5 text-left text-sm hover:bg-gray-50">
+        <span class="w-2.5 h-2.5 rounded-full" style="background:{{ s.color }}"></span>{{ s.title }}
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+{% elif field == 'priority' %}
+  <div x-data="{open:false}" class="relative inline-block">
+    <button type="button" @click="open=!open"
+            class="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full
+            {% if item.priority == 'alta' %}bg-red-100 text-red-700{% elif item.priority == 'media' %}bg-yellow-100 text-yellow-700{% else %}bg-gray-100 text-gray-600{% endif %}">{{ item.get_priority_display }}</button>
+    <div x-show="open" @click.outside="open=false" x-cloak
+         class="absolute z-20 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[120px]">
+      {% for key, label in priority_choices %}
+      <button type="button" @click="open=false"
+              hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+              hx-vals='{"field":"priority","value":"{{ key }}"}'
+              hx-target="#cell-priority-{{ item.pk }}" hx-swap="innerHTML"
+              class="block w-full px-3 py-1.5 text-left text-sm hover:bg-gray-50">{{ label }}</button>
+      {% endfor %}
+    </div>
+  </div>
+
+{% elif field == 'due_date' %}
+  <input type="date" value="{{ item.due_date|date:'Y-m-d' }}"
+         hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+         hx-vals='js:{field:"due_date",value:event.target.value}'
+         hx-target="#cell-due-{{ item.pk }}" hx-swap="innerHTML" hx-trigger="change"
+         class="bg-transparent text-gray-600 text-sm border-0 p-0 focus:ring-0 w-[120px]">
+
+{% elif field == 'assignees' %}
+  {% if item.assignees.all %}
+  <div class="flex -space-x-1">
+    {% for a in item.assignees.all %}<span title="{{ a.get_full_name|default:a.username }}" class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-[10px] flex items-center justify-center border border-white">{{ a.get_full_name|default:a.username|slice:':1'|upper }}</span>{% endfor %}
+  </div>
+  {% else %}<a href="{% url 'intranet:item_edit' item.pk %}" class="text-gray-300 hover:text-lapomed-gold">+</a>{% endif %}
+
+{% elif field == 'description' %}
+  <span class="text-gray-500">{{ item.description|default:'—' }}</span>
+{% endif %}
