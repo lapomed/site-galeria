@@ -22,6 +22,12 @@ urlpatterns = [
     path("tarefas/<int:pk>/excluir/", views.task_delete, name="task_delete"),
     path("tarefas/mover/", views.task_move, name="task_move"),
 
+    # Quadros (gerenciador estilo Monday)
+    path("quadros/", views.boards_list, name="boards_list"),
+    path("quadros/novo/", views.board_create, name="board_create"),
+    path("quadros/<slug:slug>/", views.board_detail, name="board_detail"),
+    path("quadros/<slug:slug>/editar/", views.board_edit, name="board_edit"),
+
     # Calendário
     path("calendario/", views.calendar, name="calendar"),
     path("calendario/feed/", views.calendar_feed, name="calendar_feed"),

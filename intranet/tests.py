@@ -338,3 +338,31 @@ class BoardModelTests(TestCase):
         seed_default_board(apps)
         seed_default_board(apps)
         self.assertEqual(Board.objects.filter(slug="tarefas-gerais").count(), 1)
+
+
+class BoardViewTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.colab = User.objects.create_user("c", password="x")
+        IntranetAccess.objects.create(user=self.colab, menu_tarefas=False)
+
+    def test_list_requires_tarefas_menu(self):
+        self.client.force_login(self.colab)
+        self.assertEqual(self.client.get(reverse("intranet:boards_list")).status_code, 403)
+
+    def test_manager_creates_board_with_defaults(self):
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:board_create"), {"name": "Escavação 2027"})
+        self.assertEqual(r.status_code, 302)
+        b = Board.objects.get(name="Escavação 2027")
+        self.assertEqual(b.status_labels.count(), 3)
+        self.assertEqual(b.groups.count(), 1)
+
+    def test_board_detail_lists_items(self):
+        self.client.force_login(self.manager)
+        b = Board.objects.create(name="Q")
+        g = Group.objects.create(board=b, name="Geral")
+        Item.objects.create(board=b, group=g, name="Tarefa A")
+        html = self.client.get(reverse("intranet:board_detail", args=[b.slug])).content.decode()
+        self.assertIn("Tarefa A", html)

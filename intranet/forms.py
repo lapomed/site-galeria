@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth.models import User
 
 from core.models import Event, NavItem
-from .models import Task, IntranetAccess
+from .models import Task, IntranetAccess, Board, Item
 
 # classe base de estilo (Tailwind) aplicada aos inputs
 BASE_INPUT = (
@@ -78,6 +78,46 @@ class TaskForm(_StyledModelForm):
         super().__init__(*args, **kwargs)
         self.fields["due_date"].input_formats = ["%Y-%m-%d"]
         self.fields["assignees"].queryset = User.objects.filter(is_active=True).order_by("first_name", "username")
+
+
+class BoardForm(_StyledModelForm):
+    class Meta:
+        model = Board
+        fields = ["name", "description", "color", "related_project", "related_event"]
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "color": forms.TextInput(attrs={"type": "color"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["color"].required = False
+        self.fields["related_project"].required = False
+        self.fields["related_event"].required = False
+
+    def clean_color(self):
+        return self.cleaned_data.get("color") or "#f0c300"
+
+
+class ItemForm(_StyledModelForm):
+    class Meta:
+        model = Item
+        fields = ["name", "description", "group", "status_key", "assignees",
+                  "due_date", "priority", "related_project", "related_event"]
+        widgets = {
+            "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "description": forms.Textarea(attrs={"rows": 3}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        board = kwargs.pop("board", None)
+        super().__init__(*args, **kwargs)
+        self.fields["due_date"].input_formats = ["%Y-%m-%d"]
+        self.fields["assignees"].queryset = User.objects.filter(is_active=True).order_by("first_name", "username")
+        for f in ("related_project", "related_event"):
+            self.fields[f].required = False
+        if board is not None:
+            self.fields["group"].queryset = board.groups.all()
 
 
 class IntranetUserForm(_StyledModelForm):

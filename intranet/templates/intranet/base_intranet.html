@@ -24,7 +24,7 @@
     <nav class="flex-1 px-3 py-4 space-y-1 text-sm overflow-y-auto">
       {% include 'intranet/partials/_nav_link.html' with url='intranet:dashboard' key='dashboard' label='Painel' icon='▦' %}
       {% if perms.eventos %}{% include 'intranet/partials/_nav_link.html' with url='intranet:events_list' key='eventos' label='Eventos' icon='📅' %}{% endif %}
-      {% if perms.tarefas %}{% include 'intranet/partials/_nav_link.html' with url='intranet:tasks_board' key='tarefas' label='Tarefas' icon='✓' %}{% endif %}
+      {% if perms.tarefas %}{% include 'intranet/partials/_nav_link.html' with url='intranet:boards_list' key='tarefas' label='Quadros' icon='▧' %}{% endif %}
       {% if perms.calendario %}{% include 'intranet/partials/_nav_link.html' with url='intranet:calendar' key='calendario' label='Calendário' icon='🗓' %}{% endif %}
       {% if perms.repositorio %}{% include 'intranet/partials/_nav_link.html' with url='repositorio:index' key='repositorio' label='Repositório de Arquivos' icon='🗄' %}{% endif %}
       {% if perms.conteudo %}{% include 'intranet/partials/_nav_link.html' with url='intranet:content_index' key='conteudo' label='Conteúdo do site' icon='✎' %}{% endif %}

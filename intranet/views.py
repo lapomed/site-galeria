@@ -17,8 +17,8 @@ from core.models import (
     NavItem, Artifact, TourCategory, LearningResource, Timeline, Partnership, AboutSection,
     ResearchArea, CoalitvsGroup, CoalitvsMember, SocialLink, ContactInfo, LcpPage,
 )
-from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledModelForm
-from .models import Task
+from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledModelForm, BoardForm, ItemForm
+from .models import Task, Board, StatusLabel, Group, Item, Update, DEFAULT_STATUS_LABELS
 from .permissions import (
     intranet_required, manager_required, menu_required, is_manager,
     is_intranet_user, can_edit_content,
@@ -249,6 +249,65 @@ def task_move(request):
         for i, tid in enumerate(ordered_ids):
             Task.objects.filter(pk=tid).update(order=i)
     return JsonResponse({"ok": True})
+
+
+# ---------------------------------------------------------------------------
+# Quadros (gerenciador estilo Monday)
+# ---------------------------------------------------------------------------
+def _board_with_data(slug):
+    return get_object_or_404(
+        Board.objects.prefetch_related(
+            "status_labels", "groups__items__assignees",
+        ),
+        slug=slug,
+    )
+
+
+@menu_required("tarefas")
+def boards_list(request):
+    boards = Board.objects.filter(archived=False).order_by("order", "name")
+    return render(request, "intranet/boards/list.html", {"boards": boards, "nav": "tarefas"})
+
+
+@menu_required("tarefas")
+def board_create(request):
+    form = BoardForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        board = form.save(commit=False)
+        board.created_by = request.user
+        board.save()
+        for i, spec in enumerate(DEFAULT_STATUS_LABELS):
+            StatusLabel.objects.create(board=board, order=i, **spec)
+        Group.objects.create(board=board, name="Geral", order=0)
+        messages.success(request, "Quadro criado.")
+        return redirect("intranet:board_detail", slug=board.slug)
+    return render(request, "intranet/boards/form.html",
+                  {"form": form, "instance": None, "nav": "tarefas"})
+
+
+@menu_required("tarefas")
+def board_edit(request, slug):
+    board = get_object_or_404(Board, slug=slug)
+    form = BoardForm(request.POST or None, instance=board)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "Quadro atualizado.")
+        return redirect("intranet:board_detail", slug=board.slug)
+    return render(request, "intranet/boards/form.html",
+                  {"form": form, "instance": board, "nav": "tarefas"})
+
+
+@menu_required("tarefas")
+def board_detail(request, slug):
+    board = _board_with_data(slug)
+    status_map = {s.key: s for s in board.status_labels.all()}
+    for group in board.groups.all():
+        for item in group.items.all():
+            item.status_label = status_map.get(item.status_key)  # None = "Sem status"
+    return render(request, "intranet/boards/detail.html", {
+        "board": board, "status_labels": board.status_labels.all(),
+        "nav": "tarefas", "view": "tabela",
+    })
 
 
 # ---------------------------------------------------------------------------

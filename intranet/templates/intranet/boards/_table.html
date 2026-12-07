@@ -1,0 +1,51 @@
+{# Visão Tabela de um quadro. Agrupa por Group; 1 linha por Item. #}
+<div class="space-y-6">
+  {% for group in board.groups.all %}
+  <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <div class="px-4 py-2 border-b border-gray-200 flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full" style="background:{{ group.color }}"></span>
+      <h2 class="font-serif text-gray-900">{{ group.name }}</h2>
+      <span class="text-xs text-gray-400">{{ group.items.all|length }}</span>
+    </div>
+    <table class="w-full text-sm">
+      <thead>
+        <tr class="text-left text-xs uppercase tracking-wide text-gray-400 border-b border-gray-100">
+          <th class="px-4 py-2 font-medium">Item</th>
+          <th class="px-4 py-2 font-medium">Status</th>
+          <th class="px-4 py-2 font-medium">Responsáveis</th>
+          <th class="px-4 py-2 font-medium">Prazo</th>
+          <th class="px-4 py-2 font-medium">Prioridade</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in group.items.all %}
+        <tr class="border-b border-gray-50 hover:bg-gray-50">
+          <td class="px-4 py-2 font-medium text-gray-800">{{ item.name }}</td>
+          <td class="px-4 py-2">
+            {% if item.status_label %}
+              <span class="text-[11px] px-2 py-0.5 rounded-full text-white" style="background:{{ item.status_label.color }}">{{ item.status_label.title }}</span>
+            {% else %}
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">Sem status</span>
+            {% endif %}
+          </td>
+          <td class="px-4 py-2">
+            {% if item.assignees.all %}
+            <div class="flex -space-x-1">
+              {% for a in item.assignees.all %}<span title="{{ a.get_full_name|default:a.username }}" class="w-6 h-6 rounded-full bg-[#1e3a5f] text-white text-[10px] flex items-center justify-center border border-white">{{ a.get_full_name|default:a.username|slice:':1'|upper }}</span>{% endfor %}
+            </div>
+            {% else %}<span class="text-gray-300">—</span>{% endif %}
+          </td>
+          <td class="px-4 py-2 text-gray-500">{% if item.due_date %}{{ item.due_date|date:'d/m/Y' }}{% else %}<span class="text-gray-300">—</span>{% endif %}</td>
+          <td class="px-4 py-2">
+            <span class="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full
+              {% if item.priority == 'alta' %}bg-red-100 text-red-700{% elif item.priority == 'media' %}bg-yellow-100 text-yellow-700{% else %}bg-gray-100 text-gray-600{% endif %}">{{ item.get_priority_display }}</span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="px-4 py-3 text-gray-400">Nenhum item neste grupo.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</div>
