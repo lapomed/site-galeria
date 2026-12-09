@@ -1,7 +1,8 @@
-{# Visão Tabela de um quadro. Agrupa por Group; 1 linha por Item. #}
+{# Visão Tabela de um quadro. Colunas dinâmicas (Fase 2). Espera: board, columns. #}
+{% include 'intranet/boards/_columns_bar.html' %}
 <div class="space-y-6">
   {% for group in board.groups.all %}
-  <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+  <div class="bg-white rounded-xl border border-gray-200 overflow-x-auto">
     <div class="px-4 py-2 border-b border-gray-200 flex items-center gap-2">
       <span class="w-2.5 h-2.5 rounded-full" style="background:{{ group.color }}"></span>
       <h2 class="font-serif text-gray-900">{{ group.name }}</h2>
@@ -10,11 +11,7 @@
     <table class="w-full text-sm">
       <thead>
         <tr class="text-left text-xs uppercase tracking-wide text-gray-400 border-b border-gray-100">
-          <th class="px-4 py-2 font-medium">Item</th>
-          <th class="px-4 py-2 font-medium">Status</th>
-          <th class="px-4 py-2 font-medium">Responsáveis</th>
-          <th class="px-4 py-2 font-medium">Prazo</th>
-          <th class="px-4 py-2 font-medium">Prioridade</th>
+          {% for col in columns %}<th class="px-4 py-2 font-medium whitespace-nowrap">{{ col.label }}</th>{% endfor %}
           <th class="px-4 py-2"></th>
         </tr>
       </thead>
@@ -22,12 +19,12 @@
         {% for item in group.items.all %}
           {% include 'intranet/boards/_row.html' %}
         {% empty %}
-        <tr class="empty-row"><td colspan="6" class="px-4 py-3 text-gray-400">Nenhum item neste grupo.</td></tr>
+        <tr class="empty-row"><td colspan="{{ columns|length|add:1 }}" class="px-4 py-3 text-gray-400">Nenhum item neste grupo.</td></tr>
         {% endfor %}
       </tbody>
       <tfoot>
         <tr hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-          <td colspan="6" class="px-4 py-2">
+          <td colspan="{{ columns|length|add:1 }}" class="px-4 py-2">
             <form hx-post="{% url 'intranet:item_create' %}" hx-target="#group-{{ group.pk }}-items" hx-swap="beforeend"
                   class="flex items-center gap-2" x-data @htmx:after-request="$event.detail.successful && $el.reset()">
               <input type="hidden" name="board" value="{{ board.pk }}">

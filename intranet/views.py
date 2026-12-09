@@ -18,8 +18,14 @@ from core.models import (
     NavItem, Artifact, TourCategory, LearningResource, Timeline, Partnership, AboutSection,
     ResearchArea, CoalitvsGroup, CoalitvsMember, SocialLink, ContactInfo, LcpPage,
 )
+from django.utils.text import slugify
+
 from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledModelForm, BoardForm, ItemForm
-from .models import Task, Board, StatusLabel, Group, Item, Update, DEFAULT_STATUS_LABELS, PRIORITY_CHOICES
+from .models import (
+    Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
+    DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
+)
+from .columns import normalize_cell, CellError
 from .permissions import (
     intranet_required, manager_required, menu_required, is_manager,
     is_intranet_user, can_edit_content,
@@ -269,10 +275,23 @@ def task_move(request):
 def _board_with_data(slug):
     return get_object_or_404(
         Board.objects.prefetch_related(
-            "status_labels", "groups__items__assignees",
+            "status_labels", "columns", "groups__items__assignees",
         ),
         slug=slug,
     )
+
+
+def _active_users_map():
+    return {u.pk: (u.get_full_name() or u.username)
+            for u in User.objects.filter(is_active=True)}
+
+
+def _attach_cells(items, columns, values_by_item, status_map):
+    """Anexa a cada item: status_label e row_cells = [(coluna, valor_dinâmico_ou_None)]."""
+    for item in items:
+        item.status_label = status_map.get(item.status_key)
+        vmap = values_by_item.get(item.pk, {})
+        item.row_cells = [(c, vmap.get(c.pk)) for c in columns]
 
 
 @menu_required("tarefas")
@@ -293,6 +312,7 @@ def board_create(request):
         for i, spec in enumerate(DEFAULT_STATUS_LABELS):
             StatusLabel.objects.create(board=board, order=i, **spec)
         Group.objects.create(board=board, name="Geral", order=0)
+        seed_board_columns(board)
         messages.success(request, "Quadro criado.")
         return redirect("intranet:board_detail", slug=board.slug)
     return render(request, "intranet/boards/form.html",
@@ -314,13 +334,24 @@ def board_edit(request, slug):
 @menu_required("tarefas")
 def board_detail(request, slug):
     board = _board_with_data(slug)
+    # auto-seed defensivo: quadros antigos que não passaram pela migração/criação
+    if not board.columns.all():
+        seed_board_columns(board)
+        board = _board_with_data(slug)
+    columns = [c for c in board.columns.all() if c.active]
     status_map = {s.key: s for s in board.status_labels.all()}
+    dyn_ids = [c.pk for c in columns if not c.is_system]
+    values_by_item = {}
+    if dyn_ids:
+        for iv in ItemValue.objects.filter(column_id__in=dyn_ids, item__board=board):
+            values_by_item.setdefault(iv.item_id, {})[iv.column_id] = iv.value
     for group in board.groups.all():
-        for item in group.items.all():
-            item.status_label = status_map.get(item.status_key)  # None = "Sem status"
+        _attach_cells(group.items.all(), columns, values_by_item, status_map)
     return render(request, "intranet/boards/detail.html", {
-        "board": board, "status_labels": board.status_labels.all(),
+        "board": board, "columns": columns,
+        "status_labels": board.status_labels.all(),
         "priority_choices": PRIORITY_CHOICES,
+        "users_map": _active_users_map(),
         "nav": "tarefas", "view": "tabela",
     })
 
@@ -351,10 +382,13 @@ def item_create(request):
         created_by=request.user,
     )
     item.status_label = first_label
+    columns = [c for c in board.columns.all() if c.active]
+    item.row_cells = [(c, None) for c in columns]
     if request.headers.get("HX-Request"):
         return render(request, "intranet/boards/_row.html", {
-            "item": item, "board": board,
+            "item": item, "board": board, "columns": columns,
             "status_labels": board.status_labels.all(), "priority_choices": PRIORITY_CHOICES,
+            "users_map": _active_users_map(),
         })
     messages.success(request, "Item criado.")
     return redirect("intranet:board_detail", slug=board.slug)
@@ -382,11 +416,39 @@ def item_delete(request, pk):
     return redirect("intranet:board_detail", slug=slug)
 
 
+def _render_dynamic_cell(request, item, column, value=None):
+    if value is None:
+        iv = ItemValue.objects.filter(item=item, column=column).first()
+        value = iv.value if iv else {}
+    return render(request, "intranet/boards/_cell_dynamic.html", {
+        "item": item, "column": column, "value": value,
+        "users_map": _active_users_map(),
+    })
+
+
+def _dynamic_cell_update(request, item, field):
+    try:
+        col_id = int(field.split(":", 1)[1])
+    except (ValueError, IndexError):
+        return HttpResponse("coluna inválida", status=400)
+    column = get_object_or_404(BoardColumn, pk=col_id, board=item.board)
+    if column.is_system:
+        return HttpResponse("coluna de sistema usa o campo nativo", status=400)
+    try:
+        value = normalize_cell(column, request)
+    except CellError as e:
+        return HttpResponse(str(e), status=400)
+    ItemValue.objects.update_or_create(item=item, column=column, defaults={"value": value})
+    return _render_dynamic_cell(request, item, column, value)
+
+
 @menu_required("tarefas")
 @require_POST
 def item_cell_update(request, pk):
     item = get_object_or_404(Item, pk=pk)
-    field = request.POST.get("field")
+    field = request.POST.get("field", "")
+    if field.startswith("col:"):
+        return _dynamic_cell_update(request, item, field)
     if field not in ITEM_CELL_FIELDS:
         return HttpResponse("campo inválido", status=400)
     value = request.POST.get("value", "")
@@ -426,6 +488,76 @@ def item_updates(request, pk):
             Update.objects.create(item=item, author=request.user, body=body)
     return render(request, "intranet/boards/_updates.html",
                   {"item": item, "updates": item.updates.select_related("author")})
+
+
+# ---------------------------------------------------------------------------
+# Colunas dinâmicas (Fase 2)
+# ---------------------------------------------------------------------------
+def _parse_dropdown_options(raw):
+    """'uma opção por linha' -> [{'value': slug, 'label': linha}] sem duplicatas."""
+    opts, seen = [], set()
+    for line in (raw or "").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        value = slugify(line) or line
+        if value in seen:
+            continue
+        seen.add(value)
+        opts.append({"value": value, "label": line[:60]})
+    return opts
+
+
+@menu_required("tarefas")
+@require_POST
+def column_create(request, slug):
+    board = get_object_or_404(Board, slug=slug)
+    label = (request.POST.get("label") or "").strip()
+    kind = request.POST.get("kind")
+    if not label or kind not in DYNAMIC_COLUMN_KINDS:
+        return HttpResponse("dados inválidos", status=400)
+    base = slugify(label) or "coluna"
+    key, n = base, 2
+    while board.columns.filter(key=key).exists():
+        key = f"{base}-{n}"
+        n += 1
+    settings = {}
+    if kind == "dropdown":
+        settings["options"] = _parse_dropdown_options(request.POST.get("options"))
+    last = board.columns.order_by("-order").first()
+    order = (last.order + 1) if last else 0
+    BoardColumn.objects.create(
+        board=board, key=key, label=label[:60], kind=kind,
+        order=order, settings=settings, is_system=False,
+    )
+    messages.success(request, "Coluna adicionada.")
+    return redirect("intranet:board_detail", slug=board.slug)
+
+
+@menu_required("tarefas")
+@require_POST
+def column_edit(request, pk):
+    col = get_object_or_404(BoardColumn, pk=pk)
+    label = (request.POST.get("label") or "").strip()
+    if label:
+        col.label = label[:60]
+    if col.kind == "dropdown" and not col.is_system and "options" in request.POST:
+        col.settings = {"options": _parse_dropdown_options(request.POST.get("options"))}
+    col.save()
+    messages.success(request, "Coluna atualizada.")
+    return redirect("intranet:board_detail", slug=col.board.slug)
+
+
+@menu_required("tarefas")
+@require_POST
+def column_delete(request, pk):
+    col = get_object_or_404(BoardColumn, pk=pk)
+    if col.is_system:
+        return HttpResponse("coluna de sistema não pode ser excluída", status=400)
+    slug = col.board.slug
+    col.delete()
+    messages.success(request, "Coluna excluída.")
+    return redirect("intranet:board_detail", slug=slug)
 
 
 @menu_required("tarefas")

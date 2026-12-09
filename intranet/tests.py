@@ -11,6 +11,7 @@ from core.models import Event, EventRegistration, NavItem
 from .models import (
     Task, IntranetAccess,
     Board, StatusLabel, Group, Item, Update, seed_default_board,
+    BoardColumn, ItemValue, seed_board_columns,
 )
 
 
@@ -592,3 +593,177 @@ class MinorFixTests(TestCase):
         with CaptureQueriesContext(connection) as c2:
             self.client.get(reverse("intranet:boards_list"))
         self.assertEqual(len(c1.captured_queries), len(c2.captured_queries))
+
+
+# ---------------------------------------------------------------------------
+# Fase 2 — Colunas dinâmicas (EAV)
+# ---------------------------------------------------------------------------
+class ColumnTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.client.force_login(self.manager)
+
+    def test_board_create_seeds_system_columns(self):
+        r = self.client.post(reverse("intranet:board_create"), {"name": "Esc 2027"})
+        self.assertEqual(r.status_code, 302)
+        b = Board.objects.get(name="Esc 2027")
+        keys = set(b.columns.filter(is_system=True).values_list("key", flat=True))
+        self.assertEqual(keys, {"name", "status", "assignees", "due_date", "priority"})
+        self.assertEqual(b.columns.count(), 5)
+
+    def test_seed_board_columns_idempotent(self):
+        b = Board.objects.create(name="Q")
+        seed_board_columns(b)
+        seed_board_columns(b)
+        self.assertEqual(b.columns.filter(is_system=True).count(), 5)
+
+    def test_migration_seeded_default_board_columns(self):
+        # a migração 0007 deve ter criado as colunas de sistema do 'tarefas-gerais'
+        b = Board.objects.get(slug="tarefas-gerais")
+        self.assertEqual(b.columns.filter(is_system=True).count(), 5)
+
+    def test_add_dynamic_text_column(self):
+        b = Board.objects.create(name="Q")
+        seed_board_columns(b)
+        r = self.client.post(reverse("intranet:column_create", args=[b.slug]),
+                             {"label": "Notas", "kind": "text"})
+        self.assertEqual(r.status_code, 302)
+        col = b.columns.get(label="Notas")
+        self.assertFalse(col.is_system)
+        self.assertEqual(col.kind, "text")
+        self.assertEqual(col.key, "notas")
+
+    def test_add_column_rejects_bad_kind(self):
+        b = Board.objects.create(name="Q")
+        r = self.client.post(reverse("intranet:column_create", args=[b.slug]),
+                             {"label": "X", "kind": "status"})  # status não é criável
+        self.assertEqual(r.status_code, 400)
+
+    def test_add_dropdown_column_stores_options(self):
+        b = Board.objects.create(name="Q")
+        self.client.post(reverse("intranet:column_create", args=[b.slug]),
+                         {"label": "Fase", "kind": "dropdown", "options": "Campo\nLaboratório"})
+        col = b.columns.get(label="Fase")
+        values = {o["value"] for o in col.settings["options"]}
+        self.assertEqual(values, {"campo", "laboratorio"})
+
+    def test_cannot_delete_system_column(self):
+        b = Board.objects.create(name="Q")
+        seed_board_columns(b)
+        col = b.columns.get(key="status")
+        r = self.client.post(reverse("intranet:column_delete", args=[col.pk]))
+        self.assertEqual(r.status_code, 400)
+        self.assertTrue(b.columns.filter(pk=col.pk).exists())
+
+    def test_delete_dynamic_column_removes_values(self):
+        b = Board.objects.create(name="Q")
+        g = Group.objects.create(board=b, name="Geral")
+        item = Item.objects.create(board=b, group=g, name="I")
+        col = BoardColumn.objects.create(board=b, key="notas", label="Notas", kind="text", order=10)
+        ItemValue.objects.create(item=item, column=col, value={"v": "oi"})
+        r = self.client.post(reverse("intranet:column_delete", args=[col.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(BoardColumn.objects.filter(pk=col.pk).exists())
+        self.assertFalse(ItemValue.objects.filter(column_id=col.pk).exists())
+
+    def test_board_detail_renders_dynamic_column(self):
+        b = Board.objects.create(name="Q")
+        seed_board_columns(b)
+        g = Group.objects.create(board=b, name="Geral")
+        item = Item.objects.create(board=b, group=g, name="I")
+        col = BoardColumn.objects.create(board=b, key="notas", label="Minhas Notas", kind="text", order=10)
+        ItemValue.objects.create(item=item, column=col, value={"v": "lembrete"})
+        html = self.client.get(reverse("intranet:board_detail", args=[b.slug])).content.decode()
+        self.assertIn("Minhas Notas", html)   # cabeçalho
+        self.assertIn("lembrete", html)        # valor
+
+
+class DynamicCellTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create_user("m", password="x")
+        IntranetAccess.objects.create(user=self.manager, is_manager=True)
+        self.client.force_login(self.manager)
+        self.b = Board.objects.create(name="Q")
+        self.g = Group.objects.create(board=self.b, name="Geral")
+        self.item = Item.objects.create(board=self.b, group=self.g, name="I")
+
+    def _col(self, kind, **kw):
+        return BoardColumn.objects.create(
+            board=self.b, key=kw.pop("key", kind), label=kw.pop("label", kind.title()),
+            kind=kind, order=10, settings=kw.pop("settings", {}))
+
+    def _post(self, col, value):
+        return self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                                {"field": f"col:{col.pk}", "value": value})
+
+    def test_text_roundtrip(self):
+        col = self._col("text")
+        r = self._post(col, "Olá")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": "Olá"})
+
+    def test_number_valid_and_invalid(self):
+        col = self._col("number")
+        self.assertEqual(self._post(col, "abc").status_code, 400)
+        self.assertEqual(self._post(col, "42").status_code, 200)
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": 42})
+
+    def test_date_invalid_and_valid(self):
+        col = self._col("date")
+        self.assertEqual(self._post(col, "2030-13-40").status_code, 400)
+        self.assertEqual(self._post(col, "2030-05-01").status_code, 200)
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": "2030-05-01"})
+
+    def test_checkbox(self):
+        col = self._col("checkbox")
+        self._post(col, "true")
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": True})
+
+    def test_dropdown_validates_option(self):
+        col = self._col("dropdown", settings={"options": [{"value": "a", "label": "A"}]})
+        self.assertEqual(self._post(col, "zzz").status_code, 400)
+        self.assertEqual(self._post(col, "a").status_code, 200)
+
+    def test_link_roundtrip(self):
+        col = self._col("link")
+        self._post(col, "https://usp.br")
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": "https://usp.br"})
+
+    def test_people_roundtrip(self):
+        col = self._col("people")
+        u = User.objects.create_user("p2", password="x")
+        r = self.client.post(reverse("intranet:item_cell_update", args=[self.item.pk]),
+                             {"field": f"col:{col.pk}", "value": [self.manager.pk, u.pk]})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(set(ItemValue.objects.get(item=self.item, column=col).value["v"]),
+                         {self.manager.pk, u.pk})
+
+    def test_cell_update_rejects_foreign_column(self):
+        other = Board.objects.create(name="Outro")
+        col = BoardColumn.objects.create(board=other, key="x", label="X", kind="text", order=0)
+        self.assertEqual(self._post(col, "y").status_code, 404)
+
+    def test_cannot_write_system_column_via_dynamic_path(self):
+        seed_board_columns(self.b)
+        sys_status = self.b.columns.get(key="status")
+        self.assertEqual(self._post(sys_status, "todo").status_code, 400)
+
+    def test_update_overwrites(self):
+        col = self._col("text")
+        self._post(col, "um")
+        self._post(col, "dois")
+        self.assertEqual(ItemValue.objects.filter(item=self.item, column=col).count(), 1)
+        self.assertEqual(ItemValue.objects.get(item=self.item, column=col).value, {"v": "dois"})
+
+    def test_board_detail_renders_every_kind_without_error(self):
+        # protege o template _cell_dynamic contra erro de render em qualquer tipo
+        seed_board_columns(self.b)
+        for i, kind in enumerate(["text", "number", "date", "dropdown", "checkbox", "link", "people"]):
+            settings = {"options": [{"value": "a", "label": "A"}]} if kind == "dropdown" else {}
+            BoardColumn.objects.create(board=self.b, key=f"c{i}", label=f"Col {kind}",
+                                       kind=kind, order=10 + i, settings=settings)
+        r = self.client.get(reverse("intranet:board_detail", args=[self.b.slug]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Col people")
+        self.assertContains(r, "Col dropdown")

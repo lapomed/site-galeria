@@ -1,11 +1,16 @@
-{# Uma linha (item) da visão Tabela. Espera: item, status_labels, priority_choices. #}
+{# Uma linha (item) da visão Tabela. Espera: item (com item.row_cells), status_labels, priority_choices, users_map. #}
 <tr id="item-row-{{ item.pk }}" class="border-b border-gray-50 hover:bg-gray-50"
     hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <td class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='name' %}</td>
-  <td id="cell-status-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='status_key' %}</td>
-  <td class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='assignees' %}</td>
-  <td id="cell-due-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='due_date' %}</td>
-  <td id="cell-priority-{{ item.pk }}" class="px-4 py-2">{% include 'intranet/boards/_cell.html' with field='priority' %}</td>
+  {% for col, val in item.row_cells %}
+    {% if col.is_system %}
+      <td class="px-4 py-2 align-top"
+          {% if col.field == 'status_key' %}id="cell-status-{{ item.pk }}"{% elif col.field == 'due_date' %}id="cell-due-{{ item.pk }}"{% elif col.field == 'priority' %}id="cell-priority-{{ item.pk }}"{% endif %}>
+        {% include 'intranet/boards/_cell.html' with field=col.field %}
+      </td>
+    {% else %}
+      <td class="px-4 py-2 align-top">{% include 'intranet/boards/_cell_dynamic.html' with column=col value=val %}</td>
+    {% endif %}
+  {% endfor %}
   <td class="px-4 py-2 text-right">
     <form method="post" action="{% url 'intranet:item_delete' item.pk %}"
           onsubmit="return confirm('Excluir este item?');" class="inline">

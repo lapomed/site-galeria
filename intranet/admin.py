@@ -1,5 +1,18 @@
 from django.contrib import admin
-from .models import Task, IntranetAccess
+from .models import Task, IntranetAccess, BoardColumn, ItemValue
+
+
+@admin.register(BoardColumn)
+class BoardColumnAdmin(admin.ModelAdmin):
+    list_display = ("label", "board", "kind", "is_system", "order", "active")
+    list_filter = ("kind", "is_system", "active")
+    search_fields = ("label", "key")
+
+
+@admin.register(ItemValue)
+class ItemValueAdmin(admin.ModelAdmin):
+    list_display = ("item", "column", "value")
+    search_fields = ("item__name",)
 
 
 @admin.register(Task)

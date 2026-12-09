@@ -132,6 +132,30 @@ DEFAULT_STATUS_LABELS = [
     {"key": "done", "title": "Concluído", "color": "#3f7d5c", "is_done": True},
 ]
 
+# --- Fase 2: colunas dinâmicas (EAV) -------------------------------------
+COLUMN_KIND_CHOICES = [
+    ('text', 'Texto'),
+    ('number', 'Número'),
+    ('date', 'Data'),
+    ('status', 'Status'),
+    ('people', 'Pessoas'),
+    ('priority', 'Prioridade'),
+    ('dropdown', 'Seleção'),
+    ('checkbox', 'Checkbox'),
+    ('link', 'Link'),
+]
+# Colunas de sistema criadas em todo quadro — gravam nos campos NATIVOS do Item.
+# (mantém Kanban/Painel/Calendário intactos)
+SYSTEM_COLUMNS = [
+    {"key": "name",      "label": "Item",         "kind": "text",     "field": "name"},
+    {"key": "status",    "label": "Status",       "kind": "status",   "field": "status_key"},
+    {"key": "assignees", "label": "Responsáveis", "kind": "people",   "field": "assignees"},
+    {"key": "due_date",  "label": "Prazo",        "kind": "date",     "field": "due_date"},
+    {"key": "priority",  "label": "Prioridade",   "kind": "priority", "field": "priority"},
+]
+# Tipos que o usuário pode CRIAR (gravados em ItemValue, EAV puro).
+DYNAMIC_COLUMN_KINDS = ["text", "number", "date", "dropdown", "checkbox", "link", "people"]
+
 
 class Board(models.Model):
     name = models.CharField(max_length=200, verbose_name="Nome")
@@ -261,6 +285,60 @@ class Update(models.Model):
 
     def __str__(self):
         return f"Update #{self.pk} de {self.author_id}"
+
+
+class BoardColumn(models.Model):
+    """Coluna de um quadro. Colunas de sistema (is_system) gravam nos campos
+    nativos do Item; colunas dinâmicas guardam o valor em ItemValue."""
+    board = models.ForeignKey(Board, on_delete=models.CASCADE, related_name='columns')
+    key = models.SlugField(max_length=50)
+    label = models.CharField(max_length=60, verbose_name="Coluna")
+    kind = models.CharField(max_length=12, choices=COLUMN_KIND_CHOICES, default='text')
+    order = models.IntegerField(default=0)
+    settings = models.JSONField(default=dict, blank=True)  # ex.: {"options": [{"value","label"}]}
+    is_system = models.BooleanField(default=False)
+    field = models.SlugField(max_length=30, blank=True)  # campo nativo do Item (colunas de sistema)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+        unique_together = (('board', 'key'),)
+        verbose_name = "Coluna"
+        verbose_name_plural = "Colunas"
+
+    def __str__(self):
+        return f"{self.label} ({self.board_id})"
+
+
+class ItemValue(models.Model):
+    """Valor de uma célula (item × coluna dinâmica). value = {"v": ...}."""
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name='values')
+    column = models.ForeignKey(BoardColumn, on_delete=models.CASCADE, related_name='values')
+    value = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        unique_together = (('item', 'column'),)
+        verbose_name = "Valor de célula"
+        verbose_name_plural = "Valores de célula"
+
+    def __str__(self):
+        return f"{self.item_id}/{self.column_id}"
+
+
+def seed_board_columns(board, Column=None):
+    """Cria as colunas de sistema de um quadro (idempotente).
+
+    Aceita ``Column`` explícito para uso dentro de migrations (modelo histórico).
+    """
+    Column = Column or BoardColumn
+    for i, spec in enumerate(SYSTEM_COLUMNS):
+        Column.objects.get_or_create(
+            board=board, key=spec["key"],
+            defaults={
+                "label": spec["label"], "kind": spec["kind"], "field": spec["field"],
+                "order": i, "is_system": True, "active": True,
+            },
+        )
 
 
 def seed_default_board(apps):

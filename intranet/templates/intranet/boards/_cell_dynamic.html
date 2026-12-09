@@ -1,0 +1,61 @@
+{# Célula de coluna dinâmica. Espera: item, column, value ({"v":..} ou None), users_map.
+   Resposta do item_cell_update usa hx-swap=outerHTML neste mesmo wrapper. #}
+<div id="cell-col{{ column.pk }}-item{{ item.pk }}" class="min-w-[120px]">
+{% with v=value.v %}
+  {% if column.kind == 'text' or column.kind == 'link' %}
+    <input type="{% if column.kind == 'link' %}url{% else %}text{% endif %}" value="{{ v|default_if_none:'' }}"
+           placeholder="—"
+           hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+           hx-vals='js:{field:"col:{{ column.pk }}",value:event.target.value}'
+           hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change"
+           class="bg-transparent text-sm text-gray-700 border-0 p-0 focus:ring-0 w-full placeholder-gray-300">
+
+  {% elif column.kind == 'number' %}
+    <input type="number" step="any" value="{{ v|default_if_none:'' }}" placeholder="—"
+           hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+           hx-vals='js:{field:"col:{{ column.pk }}",value:event.target.value}'
+           hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change"
+           class="bg-transparent text-sm text-gray-700 border-0 p-0 focus:ring-0 w-[90px] placeholder-gray-300">
+
+  {% elif column.kind == 'date' %}
+    <input type="date" value="{{ v|default_if_none:'' }}"
+           hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+           hx-vals='js:{field:"col:{{ column.pk }}",value:event.target.value}'
+           hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change"
+           class="bg-transparent text-sm text-gray-600 border-0 p-0 focus:ring-0 w-[120px]">
+
+  {% elif column.kind == 'checkbox' %}
+    <input type="checkbox" {% if v %}checked{% endif %}
+           hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+           hx-vals='js:{field:"col:{{ column.pk }}",value:event.target.checked}'
+           hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change"
+           class="h-4 w-4 rounded border-gray-300 text-lapomed-gold">
+
+  {% elif column.kind == 'dropdown' %}
+    <select hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+            hx-vals='js:{field:"col:{{ column.pk }}",value:event.target.value}'
+            hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change"
+            class="bg-transparent text-sm text-gray-700 border border-gray-200 rounded px-1 py-0.5">
+      <option value="">—</option>
+      {% for o in column.settings.options %}
+      <option value="{{ o.value }}" {% if o.value == v %}selected{% endif %}>{{ o.label }}</option>
+      {% endfor %}
+    </select>
+
+  {% elif column.kind == 'people' %}
+    <form hx-post="{% url 'intranet:item_cell_update' item.pk %}"
+          hx-target="#cell-col{{ column.pk }}-item{{ item.pk }}" hx-swap="outerHTML" hx-trigger="change">
+      <input type="hidden" name="field" value="col:{{ column.pk }}">
+      <select name="value" multiple
+              class="bg-transparent text-sm text-gray-700 border border-gray-200 rounded px-1 py-0.5 min-w-[140px]">
+        {% for uid, uname in users_map.items %}
+        <option value="{{ uid }}" {% if v and uid in v %}selected{% endif %}>{{ uname }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+  {% else %}
+    <span class="text-gray-400">—</span>
+  {% endif %}
+{% endwith %}
+</div>

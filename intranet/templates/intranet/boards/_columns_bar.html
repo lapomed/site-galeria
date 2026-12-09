@@ -1,0 +1,49 @@
+{# Barra de gestão de colunas do quadro. Espera: board, columns. #}
+<div class="mb-3 flex flex-wrap items-center gap-2 relative" x-data="{open:false}">
+  <span class="text-[11px] text-gray-400 uppercase tracking-wide mr-1">Colunas</span>
+  {% for col in columns %}
+    <span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded bg-gray-100 text-gray-600">
+      {{ col.label }}
+      {% if col.is_system %}
+        <span class="text-gray-300" title="Coluna de sistema">🔒</span>
+      {% else %}
+        <form method="post" action="{% url 'intranet:column_delete' col.pk %}" class="inline"
+              onsubmit="return confirm('Excluir a coluna “{{ col.label }}” e todos os seus valores?');">
+          {% csrf_token %}
+          <button type="submit" class="text-gray-400 hover:text-red-500 leading-none" title="Excluir coluna">✕</button>
+        </form>
+      {% endif %}
+    </span>
+  {% endfor %}
+
+  <button type="button" @click="open=!open"
+          class="text-xs px-2 py-0.5 rounded border border-dashed border-gray-300 text-gray-500 hover:border-lapomed-gold hover:text-gray-700">
+    + Coluna
+  </button>
+
+  <div x-show="open" x-cloak @click.outside="open=false"
+       class="absolute top-8 left-0 bg-white border border-gray-200 rounded-lg shadow-lg p-3 z-30 w-72">
+    <form method="post" action="{% url 'intranet:column_create' board.slug %}" class="space-y-2" x-data="{kind:'text'}">
+      {% csrf_token %}
+      <input name="label" placeholder="Nome da coluna" required maxlength="60"
+             class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
+      <select name="kind" x-model="kind"
+              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
+        <option value="text">Texto</option>
+        <option value="number">Número</option>
+        <option value="date">Data</option>
+        <option value="dropdown">Seleção (dropdown)</option>
+        <option value="checkbox">Checkbox</option>
+        <option value="link">Link</option>
+        <option value="people">Pessoas</option>
+      </select>
+      <textarea name="options" x-show="kind==='dropdown'" x-cloak rows="3"
+                placeholder="Uma opção por linha"
+                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none"></textarea>
+      <button type="submit"
+              class="w-full bg-lapomed-gold text-[#1a1a1a] font-medium text-sm rounded-lg py-2 hover:brightness-95">
+        Adicionar coluna
+      </button>
+    </form>
+  </div>
+</div>
