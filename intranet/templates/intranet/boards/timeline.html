@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex items-center justify-between mb-5">
   <div class="flex items-center gap-2">
-    <span class="w-3 h-3 rounded-full" style="background:{{ board.color }}"></span>
+    <span class="rounded-full" style="width:12px;height:12px;background:{{ board.color }};"></span>
     {% if board.description %}<p class="text-sm text-gray-500">{{ board.description }}</p>{% endif %}
   </div>
   <a href="{% url 'intranet:board_edit' board.slug %}" class="text-sm text-gray-500 hover:text-lapomed-gold">⚙ Configurar</a>
@@ -25,17 +25,16 @@
 
       {# ---- Cabeçalho: meses + dias ---- #}
       <div class="flex sticky top-0 z-20 bg-white border-b border-gray-200">
-        <div class="shrink-0 sticky left-0 z-30 bg-white border-r border-gray-200"
-             style="width:{{ meta.left_w }}px;"></div>
+        <div class="shrink-0 sticky left-0 z-30 bg-white border-r border-gray-200" style="width:{{ meta.left_w }}px;"></div>
         <div class="relative" style="width:{{ meta.chart_width }}px; height:46px;">
           {% for m in meta.months %}
-          <div class="absolute top-0 h-[22px] flex items-center px-2 text-[11px] font-semibold text-gray-600 border-l border-gray-200"
-               style="left:{{ m.left }}px; width:{{ m.width }}px;">{{ m.label }}</div>
+          <div class="absolute flex items-center px-2 font-semibold text-gray-600 border-l border-gray-200"
+               style="top:0; left:{{ m.left }}px; width:{{ m.width }}px; height:22px; font-size:11px;">{{ m.label }}</div>
           {% endfor %}
-          <div class="absolute left-0 flex" style="top:22px;">
+          <div class="absolute flex" style="left:0; top:22px;">
             {% for d in meta.days %}
-            <div class="shrink-0 text-center text-[10px] leading-[24px] border-l border-gray-100 {% if d.weekend %}bg-gray-50 text-gray-300{% else %}text-gray-400{% endif %}{% if d.is_today %} !text-red-500 font-bold{% endif %}"
-                 style="width:{{ meta.day_px }}px;">{{ d.num }}</div>
+            <div class="shrink-0 text-center border-l border-gray-100 {% if d.weekend %}bg-gray-50 text-gray-300{% else %}text-gray-400{% endif %}{% if d.is_today %} text-red-500 font-bold{% endif %}"
+                 style="width:{{ meta.day_px }}px; line-height:24px; font-size:10px;">{{ d.num }}</div>
             {% endfor %}
           </div>
         </div>
@@ -44,27 +43,23 @@
       {# ---- Corpo: grupos e barras ---- #}
       {% for g in groups_data %}
       <div class="flex items-center bg-gray-50 border-b border-gray-100">
-        <div class="shrink-0 sticky left-0 z-10 bg-gray-50 border-r border-gray-200 px-3 py-1.5"
-             style="width:{{ meta.left_w }}px;">
-          <span class="text-xs font-semibold uppercase tracking-wide"
-                style="color:{{ g.group.color|default:'#6b7280' }};">{{ g.group.name }}</span>
+        <div class="shrink-0 sticky left-0 z-10 bg-gray-50 border-r border-gray-200" style="width:{{ meta.left_w }}px; padding:6px 12px;">
+          <span class="font-semibold uppercase tracking-wide" style="font-size:12px; color:{{ g.group.color|default:'#6b7280' }};">{{ g.group.name }}</span>
         </div>
         <div style="width:{{ meta.chart_width }}px;"></div>
       </div>
 
       {% for bar in g.bars %}
-      <div class="flex items-stretch border-b border-gray-50 hover:bg-gray-50/50" style="height:{{ meta.row_h }}px;">
-        <div class="shrink-0 sticky left-0 z-10 bg-white border-r border-gray-200 px-3 flex items-center"
-             style="width:{{ meta.left_w }}px;">
-          <a href="{% url 'intranet:item_edit' bar.item.pk %}"
-             class="text-sm text-gray-700 hover:text-lapomed-gold truncate">{{ bar.item.name }}</a>
+      <div class="flex items-stretch border-b border-gray-100 hover:bg-gray-50" style="height:{{ meta.row_h }}px;">
+        <div class="shrink-0 sticky left-0 z-10 bg-white border-r border-gray-200 flex items-center" style="width:{{ meta.left_w }}px; padding:0 12px;">
+          <a href="{% url 'intranet:item_edit' bar.item.pk %}" class="text-sm text-gray-700 hover:text-lapomed-gold truncate">{{ bar.item.name }}</a>
         </div>
         <div class="relative" style="width:{{ meta.chart_width }}px; background-image:repeating-linear-gradient(to right,#f3f4f6 0 1px,transparent 1px {{ meta.day_px }}px);">
-          {% if meta.today_px %}<div class="absolute top-0 bottom-0 w-px bg-red-400/70" style="left:{{ meta.today_px }}px;"></div>{% endif %}
+          {% if meta.today_px %}<div class="absolute" style="top:0; bottom:0; left:{{ meta.today_px }}px; width:1px; background:#f87171;"></div>{% endif %}
           <a href="{% url 'intranet:item_edit' bar.item.pk %}"
              title="{{ bar.item.name }} — {{ bar.start|date:'d/m/Y' }} a {{ bar.end|date:'d/m/Y' }}"
-             class="absolute top-1/2 -translate-y-1/2 h-6 rounded-md shadow-sm flex items-center px-2 text-[11px] text-white font-medium truncate hover:brightness-95"
-             style="left:{{ bar.left }}px; width:{{ bar.width }}px; min-width:18px; background:{{ bar.color }};">{{ bar.item.name }}</a>
+             class="absolute flex items-center text-white font-medium truncate rounded-md shadow-sm"
+             style="left:{{ bar.left }}px; width:{{ bar.width }}px; min-width:18px; height:24px; top:50%; transform:translateY(-50%); padding:0 8px; font-size:11px; background:{{ bar.color }};">{{ bar.item.name }}</a>
         </div>
       </div>
       {% endfor %}
