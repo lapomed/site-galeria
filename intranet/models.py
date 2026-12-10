@@ -242,6 +242,7 @@ class Item(models.Model):
         settings.AUTH_USER_MODEL, blank=True, related_name='board_items',
         verbose_name="Responsáveis",
     )
+    start_date = models.DateField(null=True, blank=True, verbose_name="Início")
     due_date = models.DateField(null=True, blank=True, verbose_name="Prazo")
     priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default='media', verbose_name="Prioridade")
     related_project = models.ForeignKey(

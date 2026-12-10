@@ -36,6 +36,9 @@ urlpatterns = [
     path("itens/mover/", views.item_move, name="item_move"),
     path("itens/<int:pk>/updates/", views.item_updates, name="item_updates"),
     path("quadros/<slug:slug>/kanban/", views.board_kanban, name="board_kanban"),
+    path("quadros/<slug:slug>/timeline/", views.board_timeline, name="board_timeline"),
+    path("quadros/<slug:slug>/calendario/", views.board_calendar, name="board_calendar"),
+    path("quadros/<slug:slug>/calendario/feed/", views.board_calendar_feed, name="board_calendar_feed"),
 
     # Colunas dinâmicas (Fase 2)
     path("quadros/<slug:slug>/colunas/nova/", views.column_create, name="column_create"),

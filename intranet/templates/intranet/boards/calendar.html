@@ -1,0 +1,42 @@
+{% extends 'intranet/base_intranet.html' %}
+{% block title %}{{ board.name }} — Calendário | Intranet{% endblock %}
+{% block page_title %}{{ board.name }}{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="flex items-center justify-between mb-5">
+  <div class="flex items-center gap-2">
+    <span class="w-3 h-3 rounded-full" style="background:{{ board.color }}"></span>
+    {% if board.description %}<p class="text-sm text-gray-500">{{ board.description }}</p>{% endif %}
+  </div>
+  <a href="{% url 'intranet:board_edit' board.slug %}" class="text-sm text-gray-500 hover:text-lapomed-gold">⚙ Configurar</a>
+</div>
+
+{% include 'intranet/boards/_tabs.html' %}
+
+<div class="bg-white rounded-xl border border-gray-200 p-4 md:p-6">
+  <p class="text-xs text-gray-400 mb-3">Itens posicionados pelo período (início → prazo), coloridos pelo status. Clique para abrir.</p>
+  <div id="calendar"></div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var el = document.getElementById('calendar');
+    var cal = new FullCalendar.Calendar(el, {
+      initialView: 'dayGridMonth', locale: 'pt-br', height: 'auto',
+      headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,listMonth' },
+      buttonText: { today: 'hoje', month: 'mês', list: 'lista' },
+      events: "{% url 'intranet:board_calendar_feed' board.slug %}",
+      eventClick: function (info) {
+        if (info.event.url) { info.jsEvent.preventDefault(); window.location.href = info.event.url; }
+      }
+    });
+    cal.render();
+  });
+</script>
+{% endblock %}

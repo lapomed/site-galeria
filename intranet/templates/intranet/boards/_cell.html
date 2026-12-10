@@ -1,5 +1,4 @@
-{# Conteúdo de uma célula editável. Usado na tabela e como resposta HTMX do item_cell_update.
-   Espera: item, field, status_labels (no contexto). #}
+{% comment %}Conteúdo de uma célula editável. Usado na tabela e como resposta HTMX do item_cell_update. Espera: item, field, status_labels (no contexto).{% endcomment %}
 {% if field == 'name' %}
   <a href="{% url 'intranet:item_edit' item.pk %}" class="font-medium text-gray-800 hover:text-lapomed-gold">{{ item.name }}</a>
 

@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, time, date as date_cls
+from datetime import datetime, time, date as date_cls, timedelta
 
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
@@ -575,6 +575,116 @@ def board_kanban(request, slug):
         "board": board, "columns": columns, "orphans": orphans,
         "nav": "tarefas", "view": "kanban",
     })
+
+
+_MONTHS_PT = ["", "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+              "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+
+
+def _board_item_dates(item):
+    """(início, fim) de um item para timeline/calendário. Usa prazo quando falta
+    início e vice-versa; garante início <= fim."""
+    s = item.start_date or item.due_date
+    e = item.due_date or item.start_date
+    if s and e and s > e:
+        s, e = e, s
+    return s, e
+
+
+@menu_required("tarefas")
+def board_timeline(request, slug):
+    board = _board_with_data(slug)
+    status_map = {s.key: s for s in board.status_labels.all()}
+    today = timezone.localdate()
+
+    dated, all_dates = [], []
+    for group in board.groups.all():
+        for item in group.items.all():
+            s, e = _board_item_dates(item)
+            if not s:
+                continue
+            dated.append((group, item, s, e))
+            all_dates.extend([s, e])
+
+    meta, groups_data = None, []
+    if all_dates:
+        DAY_PX, LEFT_W, ROW_H = 34, 220, 40
+        range_start = min(all_dates) - timedelta(days=2)
+        range_end = max(all_dates) + timedelta(days=2)
+        total_days = (range_end - range_start).days + 1
+        chart_width = total_days * DAY_PX
+
+        days, months = [], []
+        cur_month, month_start_idx = None, 0
+        for i in range(total_days):
+            d = range_start + timedelta(days=i)
+            days.append({"num": d.day, "weekend": d.weekday() >= 5, "is_today": d == today})
+            ym = (d.year, d.month)
+            if ym != cur_month:
+                if cur_month is not None:
+                    months.append({"label": f"{_MONTHS_PT[cur_month[1]]} {cur_month[0]}",
+                                   "left": month_start_idx * DAY_PX,
+                                   "width": (i - month_start_idx) * DAY_PX})
+                cur_month, month_start_idx = ym, i
+        months.append({"label": f"{_MONTHS_PT[cur_month[1]]} {cur_month[0]}",
+                       "left": month_start_idx * DAY_PX,
+                       "width": (total_days - month_start_idx) * DAY_PX})
+
+        g_map = {}
+        for group, item, s, e in dated:
+            label = status_map.get(item.status_key)
+            g_map.setdefault(group.id, {"group": group, "bars": []})["bars"].append({
+                "item": item,
+                "left": (s - range_start).days * DAY_PX,
+                "width": ((e - s).days + 1) * DAY_PX,
+                "color": label.color if label else "#9ca3af",
+                "start": s, "end": e,
+            })
+        groups_data = list(g_map.values())
+
+        today_px = ((today - range_start).days * DAY_PX + DAY_PX // 2
+                    if range_start <= today <= range_end else None)
+        meta = {
+            "days": days, "months": months, "day_px": DAY_PX, "left_w": LEFT_W,
+            "row_h": ROW_H, "chart_width": chart_width, "total_w": LEFT_W + chart_width,
+            "today_px": today_px,
+        }
+
+    return render(request, "intranet/boards/timeline.html", {
+        "board": board, "groups_data": groups_data, "meta": meta,
+        "nav": "tarefas", "view": "timeline",
+    })
+
+
+@menu_required("tarefas")
+def board_calendar(request, slug):
+    board = _board_with_data(slug)
+    return render(request, "intranet/boards/calendar.html", {
+        "board": board, "nav": "tarefas", "view": "calendario",
+    })
+
+
+@menu_required("tarefas")
+def board_calendar_feed(request, slug):
+    board = get_object_or_404(Board, slug=slug)
+    status_map = {s.key: s for s in board.status_labels.all()}
+    items = []
+    for it in Item.objects.filter(board=board).filter(
+            Q(due_date__isnull=False) | Q(start_date__isnull=False)):
+        s, e = _board_item_dates(it)
+        label = status_map.get(it.status_key)
+        ev = {
+            "title": it.name,
+            "start": s.isoformat(),
+            "allDay": True,
+            "url": f"/intranet/itens/{it.pk}/editar/",
+            "color": label.color if label else "#9ca3af",
+            "textColor": "#ffffff",
+        }
+        if e and e != s:
+            ev["end"] = (e + timedelta(days=1)).isoformat()  # FullCalendar: fim exclusivo
+        items.append(ev)
+    return JsonResponse(items, safe=False)
 
 
 @menu_required("tarefas")

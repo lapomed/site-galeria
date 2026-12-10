@@ -26,9 +26,9 @@
     <form method="post" action="{% url 'intranet:column_create' board.slug %}" class="space-y-2" x-data="{kind:'text'}">
       {% csrf_token %}
       <input name="label" placeholder="Nome da coluna" required maxlength="60"
-             class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
+             class="w-full rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
       <select name="kind" x-model="kind"
-              class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
+              class="w-full rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none">
         <option value="text">Texto</option>
         <option value="number">Número</option>
         <option value="date">Data</option>
@@ -39,7 +39,7 @@
       </select>
       <textarea name="options" x-show="kind==='dropdown'" x-cloak rows="3"
                 placeholder="Uma opção por linha"
-                class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none"></textarea>
+                class="w-full rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-400 px-3 py-2 text-sm focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none"></textarea>
       <button type="submit"
               class="w-full bg-lapomed-gold text-[#1a1a1a] font-medium text-sm rounded-lg py-2 hover:brightness-95">
         Adicionar coluna

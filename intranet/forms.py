@@ -6,9 +6,12 @@ from .models import Task, IntranetAccess, Board, Item
 
 # classe base de estilo (Tailwind) aplicada aos inputs
 BASE_INPUT = (
-    "w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-800 "
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-800 "
     "focus:border-lapomed-gold focus:ring-1 focus:ring-lapomed-gold outline-none"
 )
+
+# Campo de cor: quadradinho (não ocupa a linha inteira)
+COLOR_INPUT = "h-10 w-14 rounded-lg border border-gray-300 bg-white p-1 cursor-pointer align-middle"
 
 
 class _StyledModelForm(forms.ModelForm):
@@ -19,6 +22,8 @@ class _StyledModelForm(forms.ModelForm):
             w = field.widget
             if isinstance(w, (forms.CheckboxInput,)):
                 w.attrs.setdefault("class", "h-4 w-4 rounded border-gray-300 text-lapomed-gold")
+            elif w.attrs.get("type") == "color":
+                w.attrs["class"] = COLOR_INPUT
             elif isinstance(w, (forms.SelectMultiple,)):
                 w.attrs.setdefault("class", BASE_INPUT + " min-h-[120px]")
             else:
@@ -103,8 +108,9 @@ class ItemForm(_StyledModelForm):
     class Meta:
         model = Item
         fields = ["name", "description", "group", "status_key", "assignees",
-                  "due_date", "priority", "related_project", "related_event"]
+                  "start_date", "due_date", "priority", "related_project", "related_event"]
         widgets = {
+            "start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
             "description": forms.Textarea(attrs={"rows": 3}),
         }
@@ -113,6 +119,7 @@ class ItemForm(_StyledModelForm):
         board = kwargs.pop("board", None)
         super().__init__(*args, **kwargs)
         self.board = board
+        self.fields["start_date"].input_formats = ["%Y-%m-%d"]
         self.fields["due_date"].input_formats = ["%Y-%m-%d"]
         self.fields["assignees"].queryset = User.objects.filter(is_active=True).order_by("first_name", "username")
         for f in ("related_project", "related_event"):
