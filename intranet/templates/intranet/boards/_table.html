@@ -2,7 +2,7 @@
 {% include 'intranet/boards/_columns_bar.html' %}
 <div class="space-y-6">
   {% for group in board.groups.all %}
-  <div class="bg-white rounded-xl border border-gray-200 overflow-x-auto">
+  <div class="bg-white rounded-xl border border-gray-200">
     <div class="px-4 py-2 border-b border-gray-200 flex items-center gap-2">
       <span class="w-2.5 h-2.5 rounded-full" style="background:{{ group.color }}"></span>
       <h2 class="font-serif text-gray-900">{{ group.name }}</h2>

@@ -290,6 +290,7 @@ def _attach_cells(items, columns, values_by_item, status_map):
     """Anexa a cada item: status_label e row_cells = [(coluna, valor_dinâmico_ou_None)]."""
     for item in items:
         item.status_label = status_map.get(item.status_key)
+        item.assignee_ids = {a.pk for a in item.assignees.all()}
         vmap = values_by_item.get(item.pk, {})
         item.row_cells = [(c, vmap.get(c.pk)) for c in columns]
 
@@ -356,14 +357,17 @@ def board_detail(request, slug):
     })
 
 
-ITEM_CELL_FIELDS = {"name", "status_key", "due_date", "priority", "description", "assignees"}
+ITEM_CELL_FIELDS = {"name", "status_key", "due_date", "priority", "description",
+                    "assignees", "assignee_toggle"}
 
 
 def _render_item_cell(request, item, field):
     item.status_label = {s.key: s for s in item.board.status_labels.all()}.get(item.status_key)
+    item.assignee_ids = set(item.assignees.values_list("pk", flat=True))
     return render(request, "intranet/boards/_cell.html", {
         "item": item, "field": field, "status_labels": item.board.status_labels.all(),
         "priority_choices": PRIORITY_CHOICES,
+        "users_map": _active_users_map(),
     })
 
 
@@ -382,6 +386,7 @@ def item_create(request):
         created_by=request.user,
     )
     item.status_label = first_label
+    item.assignee_ids = set()
     columns = [c for c in board.columns.all() if c.active]
     item.row_cells = [(c, None) for c in columns]
     if request.headers.get("HX-Request"):
@@ -455,7 +460,18 @@ def item_cell_update(request, pk):
     if field == "assignees":
         ids = [int(i) for i in request.POST.getlist("value") if str(i).isdigit()]
         item.assignees.set(User.objects.filter(pk__in=ids))
-        return _render_item_cell(request, item, field)
+        return _render_item_cell(request, item, "assignees")
+    if field == "assignee_toggle":
+        if not value.isdigit():
+            return HttpResponse("responsável inválido", status=400)
+        user = User.objects.filter(pk=int(value), is_active=True).first()
+        if user is None:
+            return HttpResponse("responsável inválido", status=400)
+        if item.assignees.filter(pk=user.pk).exists():
+            item.assignees.remove(user)
+        else:
+            item.assignees.add(user)
+        return _render_item_cell(request, item, "assignees")
     if field == "status_key":
         if value and not item.board.status_labels.filter(key=value).exists():
             return HttpResponse("status inválido", status=400)

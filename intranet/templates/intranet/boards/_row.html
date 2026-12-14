@@ -4,7 +4,7 @@
   {% for col, val in item.row_cells %}
     {% if col.is_system %}
       <td class="px-4 py-2 align-top"
-          {% if col.field == 'status_key' %}id="cell-status-{{ item.pk }}"{% elif col.field == 'due_date' %}id="cell-due-{{ item.pk }}"{% elif col.field == 'priority' %}id="cell-priority-{{ item.pk }}"{% endif %}>
+          {% if col.field == 'status_key' %}id="cell-status-{{ item.pk }}"{% elif col.field == 'due_date' %}id="cell-due-{{ item.pk }}"{% elif col.field == 'priority' %}id="cell-priority-{{ item.pk }}"{% elif col.field == 'assignees' %}id="cell-assignees-{{ item.pk }}"{% endif %}>
         {% include 'intranet/boards/_cell.html' with field=col.field %}
       </td>
     {% else %}
