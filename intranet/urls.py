@@ -8,6 +8,10 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("", views.dashboard, name="dashboard"),
 
+    # Mural coletivo do painel
+    path("mural/novo/", views.mural_post, name="mural_post"),
+    path("mural/<int:pk>/excluir/", views.mural_delete, name="mural_delete"),
+
     # Eventos
     path("eventos/", views.events_list, name="events_list"),
     path("eventos/novo/", views.event_form, name="event_create"),

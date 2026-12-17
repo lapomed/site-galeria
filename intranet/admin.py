@@ -1,5 +1,12 @@
 from django.contrib import admin
-from .models import Task, IntranetAccess, BoardColumn, ItemValue
+from .models import Task, IntranetAccess, BoardColumn, ItemValue, MuralPost
+
+
+@admin.register(MuralPost)
+class MuralPostAdmin(admin.ModelAdmin):
+    list_display = ("body", "author", "created_at")
+    search_fields = ("body", "author__username", "author__first_name")
+    list_filter = ("created_at",)
 
 
 @admin.register(BoardColumn)

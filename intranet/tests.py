@@ -11,7 +11,7 @@ from core.models import Event, EventRegistration, NavItem
 from .models import (
     Task, IntranetAccess,
     Board, StatusLabel, Group, Item, Update, seed_default_board,
-    BoardColumn, ItemValue, seed_board_columns,
+    BoardColumn, ItemValue, seed_board_columns, MuralPost,
 )
 
 
@@ -297,6 +297,93 @@ class MenuManagementTests(TestCase):
         r = self.client.post(reverse("intranet:menu_delete", args=[item.pk]))
         self.assertEqual(r.status_code, 302)
         self.assertFalse(NavItem.objects.filter(pk=item.pk).exists())
+
+
+class MuralTests(TestCase):
+    """Mural coletivo do painel: todos postam/veem; autor ou gestor apagam."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("mural_a", password="x")
+        IntranetAccess.objects.create(user=cls.a, is_manager=False)
+        cls.b = User.objects.create_user("mural_b", password="x")
+        IntranetAccess.objects.create(user=cls.b, is_manager=False)
+        cls.manager = User.objects.create_user("mural_m", password="x")
+        IntranetAccess.objects.create(user=cls.manager, is_manager=True)
+        cls.outsider = User.objects.create_user("mural_out", password="x")
+
+    def test_post_is_shared_and_shows_for_everyone(self):
+        self.client.force_login(self.a)
+        r = self.client.post(reverse("intranet:mural_post"), {"body": "Nao esquecam a reuniao"})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(MuralPost.objects.count(), 1)
+        self.client.force_login(self.b)  # outro usuário vê o mesmo recado
+        html = self.client.get(reverse("intranet:dashboard")).content.decode()
+        self.assertIn("Nao esquecam a reuniao", html)
+
+    def test_empty_body_creates_nothing(self):
+        self.client.force_login(self.a)
+        self.client.post(reverse("intranet:mural_post"), {"body": "   "})
+        self.assertEqual(MuralPost.objects.count(), 0)
+
+    def test_author_deletes_own(self):
+        self.client.force_login(self.a)
+        p = MuralPost.objects.create(author=self.a, body="meu recado")
+        r = self.client.post(reverse("intranet:mural_delete", args=[p.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(MuralPost.objects.filter(pk=p.pk).exists())
+
+    def test_non_author_cannot_delete(self):
+        p = MuralPost.objects.create(author=self.a, body="recado do A")
+        self.client.force_login(self.b)
+        r = self.client.post(reverse("intranet:mural_delete", args=[p.pk]))
+        self.assertEqual(r.status_code, 403)
+        self.assertTrue(MuralPost.objects.filter(pk=p.pk).exists())
+
+    def test_manager_deletes_any(self):
+        p = MuralPost.objects.create(author=self.a, body="recado do A")
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:mural_delete", args=[p.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(MuralPost.objects.filter(pk=p.pk).exists())
+
+    def test_outsider_blocked(self):
+        self.client.force_login(self.outsider)
+        r = self.client.post(reverse("intranet:mural_post"), {"body": "x"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(MuralPost.objects.count(), 0)
+
+
+class DashboardPersonalTests(TestCase):
+    """Cards clicáveis e 'Próximos prazos' filtrado pelo usuário."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.u = User.objects.create_user("dp_u", password="x")
+        IntranetAccess.objects.create(user=cls.u, is_manager=True)
+        cls.other = User.objects.create_user("dp_o", password="x")
+        IntranetAccess.objects.create(user=cls.other, is_manager=True)
+        cls.board = Board.objects.create(name="Q")
+        StatusLabel.objects.create(board=cls.board, key="todo", title="A fazer", color="#6b7280", order=0)
+        cls.group = Group.objects.create(board=cls.board, name="Geral")
+
+    def test_upcoming_deadlines_are_per_user(self):
+        from datetime import date, timedelta
+        soon = date.today() + timedelta(days=3)
+        mine = Item.objects.create(board=self.board, group=self.group, name="Minha tarefa",
+                                   status_key="todo", due_date=soon)
+        mine.assignees.add(self.u)
+        theirs = Item.objects.create(board=self.board, group=self.group, name="Tarefa do outro",
+                                     status_key="todo", due_date=soon)
+        theirs.assignees.add(self.other)
+        self.client.force_login(self.u)
+        names = [t.name for t in self.client.get(reverse("intranet:dashboard")).context["upcoming_deadlines"]]
+        self.assertIn("Minha tarefa", names)
+        self.assertNotIn("Tarefa do outro", names)
+
+    def test_dashboard_cards_link_to_pages(self):
+        self.client.force_login(self.u)
+        html = self.client.get(reverse("intranet:dashboard")).content.decode()
+        self.assertIn(reverse("intranet:boards_list"), html)
+        self.assertIn(reverse("intranet:events_list"), html)
 
 
 class BoardModelTests(TestCase):

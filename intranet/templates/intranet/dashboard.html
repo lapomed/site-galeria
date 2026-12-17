@@ -2,13 +2,71 @@
 {% block title %}Painel | Intranet LAPOMED{% endblock %}
 {% block page_title %}Painel{% endblock %}
 {% block content %}
+
+<!-- ===== Mural coletivo da equipe ===== -->
+<section class="bg-white rounded-xl border border-gray-200 p-6 mb-8">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="font-serif text-lg text-gray-900">📌 Mural da equipe</h2>
+    <span class="text-xs text-gray-400">Recados visíveis para toda a equipe</span>
+  </div>
+
+  <form method="post" action="{% url 'intranet:mural_post' %}" class="mb-5">
+    {% csrf_token %}
+    <textarea name="body" rows="2" required
+      class="w-full border border-gray-300 rounded-lg p-3 text-sm text-gray-800 focus:border-lapomed-gold focus:outline-none"
+      placeholder="Deixe um recado para a equipe… (ex.: pessoal, não esqueçam da reunião de quinta)"></textarea>
+    <div class="mt-2 text-right">
+      <button type="submit"
+        class="text-[13px] font-bold text-gray-900 bg-lapomed-gold hover:brightness-95 rounded-full px-6 py-2 transition">
+        Publicar recado
+      </button>
+    </div>
+  </form>
+
+  <div class="space-y-3" style="max-height: 300px; overflow-y: auto;">
+    {% for post in mural_posts %}
+    <div class="flex items-start justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
+      <div class="min-w-0">
+        <p class="text-sm text-gray-800 whitespace-pre-line break-words">{{ post.body }}</p>
+        <p class="text-xs text-gray-400 mt-1">
+          {{ post.author.get_full_name|default:post.author.username|default:"—" }}
+          · há {{ post.created_at|timesince }}
+        </p>
+      </div>
+      {% if perms.is_manager or post.author_id == request.user.pk %}
+      <form method="post" action="{% url 'intranet:mural_delete' post.pk %}"
+            onsubmit="return confirm('Remover este recado?');" class="flex-shrink-0">
+        {% csrf_token %}
+        <button type="submit" title="Remover"
+          class="text-gray-300 hover:text-red-500 transition text-sm leading-none">✕</button>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}
+    <p class="text-sm text-gray-400">Nenhum recado ainda. Seja o primeiro a deixar um aviso. 🙂</p>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ===== Cards (clicáveis) ===== -->
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  {% if perms.tarefas %}
+  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.abertos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Itens abertos</p></a>
+  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.concluidos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Concluídos</p></a>
+  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.quadros }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Gestão de Projetos</p></a>
+  {% else %}
   <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.abertos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Itens abertos</p></div>
   <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.concluidos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Concluídos</p></div>
   <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.quadros }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Gestão de Projetos</p></div>
+  {% endif %}
+  {% if perms.eventos %}
+  <a href="{% url 'intranet:events_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-lapomed-gold">{{ counts.eventos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Eventos</p></a>
+  {% else %}
   <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-lapomed-gold">{{ counts.eventos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Eventos</p></div>
+  {% endif %}
 </div>
 
+<!-- ===== Blocos pessoais (perfil de cada usuário) ===== -->
 <div class="grid lg:grid-cols-3 gap-6">
   <section class="bg-white rounded-xl border border-gray-200 p-6">
     <h2 class="font-serif text-lg text-gray-900 mb-4">Minhas tarefas</h2>

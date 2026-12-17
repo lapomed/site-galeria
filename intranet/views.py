@@ -25,6 +25,7 @@ from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledMo
 from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
+    MuralPost,
 )
 from .columns import normalize_cell, CellError
 from .permissions import (
@@ -122,7 +123,8 @@ def dashboard(request):
     done_count = Item.objects.filter(done_q).count() if done_q else 0
     my_tasks = (open_items.filter(assignees=request.user)
                 .order_by("due_date", "-created_at")[:8])
-    upcoming_deadlines = (open_items.filter(due_date__gte=now.date())
+    # Próximos prazos: só das tarefas DO usuário (perfil de cada um).
+    upcoming_deadlines = (open_items.filter(assignees=request.user, due_date__gte=now.date())
                           .order_by("due_date")[:6])
     upcoming_events = Event.objects.filter(start_at__gte=now).order_by("start_at")[:5]
     counts = {
@@ -131,10 +133,36 @@ def dashboard(request):
         "quadros": Board.objects.filter(archived=False).count(),
         "eventos": Event.objects.count(),
     }
+    mural_posts = MuralPost.objects.select_related("author")[:50]
     return render(request, "intranet/dashboard.html", {
         "my_tasks": my_tasks, "upcoming_deadlines": upcoming_deadlines,
-        "upcoming_events": upcoming_events, "counts": counts, "nav": "dashboard",
+        "upcoming_events": upcoming_events, "counts": counts,
+        "mural_posts": mural_posts, "nav": "dashboard",
     })
+
+
+@intranet_required
+@require_POST
+def mural_post(request):
+    """Publica um recado no mural coletivo."""
+    body = (request.POST.get("body") or "").strip()
+    if body:
+        MuralPost.objects.create(author=request.user, body=body)
+        messages.success(request, "Recado publicado no mural.")
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def mural_delete(request, pk):
+    """Apaga um recado — permitido ao autor ou a um gestor."""
+    post = get_object_or_404(MuralPost, pk=pk)
+    if not (is_manager(request.user) or post.author_id == request.user.id):
+        from django.core.exceptions import PermissionDenied
+        raise PermissionDenied
+    post.delete()
+    messages.success(request, "Recado removido.")
+    return redirect("intranet:dashboard")
 
 
 # ---------------------------------------------------------------------------

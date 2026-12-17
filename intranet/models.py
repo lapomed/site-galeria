@@ -326,6 +326,28 @@ class ItemValue(models.Model):
         return f"{self.item_id}/{self.column_id}"
 
 
+class MuralPost(models.Model):
+    """Recado do mural coletivo do painel da intranet.
+
+    Compartilhado: todos os usuários da intranet veem os mesmos recados.
+    Apaga quem escreveu (autor) ou um gestor.
+    """
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="mural_posts", verbose_name="Autor",
+    )
+    body = models.TextField(verbose_name="Recado")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Recado do mural"
+        verbose_name_plural = "Recados do mural"
+
+    def __str__(self):
+        return f"Recado #{self.pk} de {self.author_id}"
+
+
 def seed_board_columns(board, Column=None):
     """Cria as colunas de sistema de um quadro (idempotente).
 
