@@ -17,7 +17,7 @@ from core.models import (
     Event, EventProgramItem, Project, Collection, VirtualTour, Slide, Publication, TeamMember,
     NavItem, Artifact, TourCategory, LearningResource, Timeline, Partnership, AboutSection,
     ResearchArea, CoalitvsGroup, CoalitvsMember, SocialLink, ContactInfo, LcpPage,
-    HomeVideoSection,
+    HomeVideoSection, HomeAboutBlock,
 )
 from django.utils.text import slugify
 
@@ -48,6 +48,7 @@ CONTENT_REGISTRY = {
     # Home e aprendizado
     "slides":          {"model": Slide,          "label": "Slides da Home",           "icon": "🏠"},
     "video-home":      {"model": HomeVideoSection,"label": "Home — Seção de Vídeo",    "icon": "🎬"},
+    "quem-somos-home": {"model": HomeAboutBlock,  "label": "Home — Seção Quem Somos",  "icon": "🏛️"},
     "hub":             {"model": LearningResource,"label": "Hub de Aprendizado",      "icon": "🎓"},
     "publicacoes":     {"model": Publication,    "label": "Publicações",              "icon": "📚"},
     "lcp":             {"model": LcpPage,        "label": "LCP — Página",             "icon": "🏺"},

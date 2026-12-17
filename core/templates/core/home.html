@@ -300,16 +300,24 @@
 <section id="quem-somos" class="py-24 lg:py-32 text-white" style="background:#111;">
   <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-14 lg:gap-20 items-center">
     <div class="order-2 lg:order-1 relative">
-      <img src="{% static 'logo/logo_lapomed_com_fundo_sem_escrita.png' %}" alt="LAPOMED" class="w-64 md:w-80 lg:w-96 h-auto object-contain mb-8 rounded-xl">
+      {% comment %}Visual editável pela intranet (Conteúdo → "Home — Seção Quem Somos").
+      Sem imagem cadastrada, cai na logo estática padrão.{% endcomment %}
+      {% if about_block.image %}
+        <img src="{{ about_block.image.url }}" alt="{{ about_block.title }}" class="w-full h-auto object-cover mb-8 rounded-2xl shadow-2xl border border-white/10">
+      {% else %}
+        <img src="{% static 'logo/logo_lapomed_com_fundo_sem_escrita.png' %}" alt="LAPOMED" class="w-64 md:w-80 lg:w-96 h-auto object-contain mb-8 rounded-xl">
+      {% endif %}
       <blockquote class="font-serif text-2xl md:text-3xl leading-snug text-lapomed-gold" style="text-wrap:balance;">
-        {% if about.mission %}{{ about.mission }}{% else %}Inovação digital e preservação do patrimônio cultural para as futuras gerações.{% endif %}
+        {% if about_block.quote %}{{ about_block.quote }}{% elif about.mission %}{{ about.mission }}{% else %}Inovação digital e preservação do patrimônio cultural para as futuras gerações.{% endif %}
       </blockquote>
     </div>
     <div class="order-1 lg:order-2">
-      <p class="eyebrow mb-4" style="color:#f0c300;">Quem somos</p>
-      <h2 class="font-serif text-3xl md:text-4xl font-bold leading-tight mb-6" style="text-wrap:balance;">Um laboratório da Universidade de São Paulo</h2>
+      <p class="eyebrow mb-4" style="color:#f0c300;">{% if about_block.eyebrow %}{{ about_block.eyebrow }}{% else %}Quem somos{% endif %}</p>
+      <h2 class="font-serif text-3xl md:text-4xl font-bold leading-tight mb-6" style="text-wrap:balance;">{% if about_block.title %}{{ about_block.title }}{% else %}Um laboratório da Universidade de São Paulo{% endif %}</h2>
       <div class="text-gray-300 text-lg leading-relaxed space-y-4">
-        {% if about.content %}
+        {% if about_block.paragraphs %}
+          {% for p in about_block.paragraphs %}<p>{{ p }}</p>{% endfor %}
+        {% elif about.content %}
           {{ about.content|striptags|unescape_entities|truncatewords:70 }}
         {% else %}
           <p>Somos pioneiros no Brasil em Arqueometria Espacial, reunindo pesquisadores, estudantes e uma rede internacional de colaboração científica em torno da arqueologia espacial, da paisagem, geoarqueologia e microarqueologia.</p>

@@ -995,3 +995,56 @@ class HomeVideoSection(models.Model):
             return url
 
         return url
+
+
+class HomeAboutBlock(models.Model):
+    """Seção 'Quem Somos' da home: imagem (esquerda) + textos e citação (direita).
+
+    Singleton-ish: a home usa o primeiro registro ativo. Sem nenhum registro,
+    o template cai na logo estática e nos textos padrão (fallback).
+    """
+    eyebrow = models.CharField(
+        max_length=120,
+        default="Quem somos",
+        verbose_name="Chapéu (texto pequeno acima do título)",
+    )
+    title = models.CharField(
+        max_length=200,
+        default="Um laboratório da Universidade de São Paulo",
+        verbose_name="Título",
+    )
+    content = models.TextField(
+        blank=True,
+        verbose_name="Texto",
+        help_text="Parágrafo(s) de apresentação. Uma linha em branco separa parágrafos.",
+    )
+    quote = models.TextField(
+        blank=True,
+        verbose_name="Citação (destaque dourado)",
+        help_text="Frase curta exibida em destaque sob a imagem. Opcional.",
+    )
+    image = models.ImageField(
+        upload_to="home/quem-somos/",
+        blank=True,
+        verbose_name="Imagem (lado esquerdo)",
+        help_text="Substitui a logo. Deixe vazio para usar a logo padrão.",
+    )
+    active = models.BooleanField(
+        default=True,
+        verbose_name="Ativo",
+        help_text="Quando desativado, a home usa a logo e os textos padrão.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "🏛️ Home - Seção Quem Somos"
+        verbose_name_plural = "🏛️ Home - Seção Quem Somos"
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def paragraphs(self):
+        """Parágrafos do texto, separados por linha em branco."""
+        import re
+        return [p.strip() for p in re.split(r"\n\s*\n", self.content or "") if p.strip()]

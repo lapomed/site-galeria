@@ -1,7 +1,7 @@
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from core.models import HomeVideoSection
+from core.models import HomeAboutBlock, HomeVideoSection
 
 # A home carrega estáticos com hash (ManifestStaticFilesStorage/WhiteNoise), que
 # exige o manifesto do collectstatic — ausente nos testes. Usamos o storage simples
@@ -84,3 +84,26 @@ class HomeVideoSectionRenderTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "https://www.youtube.com/embed/dQw4w9WgXcQ")
         self.assertContains(resp, "Nosso laboratório")
+
+
+@override_settings(STORAGES=_PLAIN_STATIC)
+class HomeAboutBlockRenderTests(TestCase):
+    """Seção Quem Somos: usa o bloco do banco quando existe; senão, conteúdo padrão."""
+
+    def test_home_without_block_uses_default_title(self):
+        resp = self.client.get(reverse("home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Um laboratório da Universidade de São Paulo")
+
+    def test_home_with_block_renders_custom_texts(self):
+        HomeAboutBlock.objects.create(
+            eyebrow="Quem somos",
+            title="Titulo personalizado do bloco",
+            content="Texto novo do laboratorio.",
+            quote="Nossa citacao dourada.",
+            active=True,
+        )
+        resp = self.client.get(reverse("home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Titulo personalizado do bloco")
+        self.assertContains(resp, "Nossa citacao dourada.")
