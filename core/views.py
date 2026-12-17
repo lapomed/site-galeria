@@ -16,6 +16,7 @@ from .models import (
     AboutSection, TeamMember, Timeline, ResearchArea, Partnership,
     Publication, LearningResource, VirtualTour, TourCategory,
     CoalitvsMember, CoalitvsGroup, LcpPage, ContactInfo, Event,
+    HomeVideoSection,
 )
 from django.utils import timezone
 
@@ -41,6 +42,7 @@ def home(request):
         'partnerships': Partnership.objects.filter(active=True).order_by('order'),
         'featured_projects': active_projects[:3],
         'mosaic_projects': mosaic_projects,
+        'video_section': HomeVideoSection.objects.filter(active=True).order_by('id').first(),
     })
 
 

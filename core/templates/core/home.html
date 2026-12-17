@@ -156,25 +156,65 @@
 
 <!-- ===================== 3. VÍDEO ===================== -->
 {% comment %}
-  Vídeo institucional. Placeholder gerado a partir das imagens do site
-  (static/video/lapomed-institucional.mp4). Para trocar pelo vídeo final:
-  basta substituir o arquivo .mp4 (e o poster) em static/ e rodar collectstatic.
+  Seção "LAPOMED em vídeo": mosaico de fotos do laboratório (esquerda) + vídeo (direita).
+  Conteúdo editável pela intranet (Conteúdo do site → "Home — Seção de Vídeo").
+  Sem registro ativo no banco, cai no vídeo estático (static/video/lapomed-institucional.mp4).
 {% endcomment %}
 <section class="relative py-24 lg:py-28" style="background:#0f172a;">
-  <div class="max-w-5xl mx-auto px-6 text-center">
-    <p class="eyebrow mb-4" style="color:#f0c300;">LAPOMED em vídeo</p>
-    <h2 class="font-serif text-3xl md:text-4xl font-bold text-white leading-tight mb-10" style="text-wrap:balance;">Conheça o laboratório e nossas pesquisas</h2>
-    <div class="relative mx-auto w-full max-w-4xl aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black">
-      <video
-        class="absolute inset-0 w-full h-full object-cover"
-        poster="{% static 'video/lapomed-poster.jpg' %}"
-        preload="metadata"
-        controls muted loop playsinline
-        autoplay>
-        <source src="{% static 'video/lapomed-institucional.mp4' %}" type="video/mp4">
-        Seu navegador não suporta vídeo HTML5.
-      </video>
+  <div class="max-w-7xl mx-auto px-6">
+    {% if video_section %}
+    <div class="grid lg:grid-cols-2 gap-14 lg:gap-20 items-center">
+      <!-- Mosaico 2×2 (esquerda) -->
+      <div class="order-2 lg:order-1 grid grid-cols-2 gap-3">
+        {% for foto in video_section.fotos %}
+        <div class="relative aspect-square rounded-xl overflow-hidden bg-white/5 border border-white/10 shadow-lg">
+          {% if foto %}<img src="{{ foto.url }}" alt="" class="w-full h-full object-cover">
+          {% else %}<div class="w-full h-full" style="background:linear-gradient(135deg,#1f2937,#0f172a);"></div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      <!-- Texto + vídeo (direita) -->
+      <div class="order-1 lg:order-2">
+        <p class="eyebrow mb-4" style="color:#f0c300;">{{ video_section.eyebrow }}</p>
+        <h2 class="font-serif text-3xl md:text-4xl font-bold text-white leading-tight mb-6" style="text-wrap:balance;">{{ video_section.title }}</h2>
+        {% if video_section.comment %}
+        <div class="text-gray-300 text-base leading-relaxed space-y-4 mb-8 whitespace-pre-line">{{ video_section.comment }}</div>
+        {% endif %}
+        <div class="relative w-full aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black">
+          {% if video_section.embed_src %}
+          <iframe class="absolute inset-0 w-full h-full" src="{{ video_section.embed_src }}" title="{{ video_section.title }}" loading="lazy" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+          {% elif video_section.video_file %}
+          <video class="absolute inset-0 w-full h-full object-cover" preload="metadata" controls muted loop playsinline>
+            <source src="{{ video_section.video_file.url }}" type="video/mp4">
+            Seu navegador não suporta vídeo HTML5.
+          </video>
+          {% else %}
+          <video class="absolute inset-0 w-full h-full object-cover" poster="{% static 'video/lapomed-poster.jpg' %}" preload="metadata" controls muted loop playsinline>
+            <source src="{% static 'video/lapomed-institucional.mp4' %}" type="video/mp4">
+            Seu navegador não suporta vídeo HTML5.
+          </video>
+          {% endif %}
+        </div>
+      </div>
     </div>
+    {% else %}
+    <!-- Fallback: vídeo estático centralizado -->
+    <div class="max-w-5xl mx-auto text-center">
+      <p class="eyebrow mb-4" style="color:#f0c300;">LAPOMED em vídeo</p>
+      <h2 class="font-serif text-3xl md:text-4xl font-bold text-white leading-tight mb-10" style="text-wrap:balance;">Conheça o laboratório e nossas pesquisas</h2>
+      <div class="relative mx-auto w-full max-w-4xl aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/10 bg-black">
+        <video
+          class="absolute inset-0 w-full h-full object-cover"
+          poster="{% static 'video/lapomed-poster.jpg' %}"
+          preload="metadata"
+          controls muted loop playsinline
+          autoplay>
+          <source src="{% static 'video/lapomed-institucional.mp4' %}" type="video/mp4">
+          Seu navegador não suporta vídeo HTML5.
+        </video>
+      </div>
+    </div>
+    {% endif %}
   </div>
 </section>
 

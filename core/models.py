@@ -897,3 +897,101 @@ class ContactInfo(models.Model):
             from urllib.parse import quote
             return f"https://www.google.com/maps/dir/?api=1&destination={quote(query)}"
         return ""
+
+
+class HomeVideoSection(models.Model):
+    """Seção 'LAPOMED em vídeo' da home: mosaico de fotos do laboratório + vídeo.
+
+    Singleton-ish: a home usa o primeiro registro ativo. Se não houver nenhum,
+    o template cai no vídeo estático atual (fallback).
+    """
+    eyebrow = models.CharField(
+        max_length=120,
+        default="LAPOMED em vídeo",
+        verbose_name="Chapéu (texto pequeno acima do título)",
+    )
+    title = models.CharField(
+        max_length=200,
+        default="Conheça o laboratório e nossas pesquisas",
+        verbose_name="Título",
+    )
+    comment = models.TextField(
+        blank=True,
+        verbose_name="Comentário sobre o laboratório",
+        help_text="Parágrafo exibido ao lado do vídeo. Opcional.",
+    )
+    video_embed_url = models.URLField(
+        max_length=600,
+        blank=True,
+        verbose_name="Link do vídeo (YouTube/Vimeo)",
+        help_text="Cole o link normal do YouTube ou Vimeo. Tem prioridade sobre o arquivo enviado.",
+    )
+    video_file = models.FileField(
+        upload_to="home/video/",
+        blank=True,
+        verbose_name="Arquivo de vídeo (.mp4)",
+        help_text="Usado quando não há link preenchido.",
+    )
+    foto1 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 1 (mosaico)")
+    foto2 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 2 (mosaico)")
+    foto3 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 3 (mosaico)")
+    foto4 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 4 (mosaico)")
+    active = models.BooleanField(
+        default=True,
+        verbose_name="Ativo",
+        help_text="Quando desativado, a home usa o vídeo estático padrão.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "🎬 Home - Seção de Vídeo"
+        verbose_name_plural = "🎬 Home - Seção de Vídeo"
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def fotos(self):
+        """Lista das 4 imagens na ordem (inclui vazias, para manter o grid 2×2)."""
+        return [self.foto1, self.foto2, self.foto3, self.foto4]
+
+    @property
+    def embed_src(self):
+        """Normaliza o link do vídeo para o formato de incorporação (iframe).
+
+        Aceita links normais de YouTube (watch?v=, youtu.be) e Vimeo, além de
+        URLs já no formato embed (devolvidas como estão). Links desconhecidos
+        são devolvidos sem alteração (melhor esforço).
+        """
+        url = (self.video_embed_url or "").strip()
+        if not url:
+            return ""
+
+        from urllib.parse import urlparse, parse_qs
+
+        parsed = urlparse(url)
+        host = parsed.netloc.lower().replace("www.", "")
+        path = parsed.path
+
+        # YouTube
+        if host in ("youtube.com", "m.youtube.com"):
+            if path.startswith("/embed/"):
+                return url
+            if path == "/watch":
+                vid = parse_qs(parsed.query).get("v", [""])[0]
+                if vid:
+                    return f"https://www.youtube.com/embed/{vid}"
+        if host == "youtu.be":
+            vid = path.lstrip("/").split("/")[0]
+            if vid:
+                return f"https://www.youtube.com/embed/{vid}"
+
+        # Vimeo
+        if host == "vimeo.com":
+            vid = path.lstrip("/").split("/")[0]
+            if vid.isdigit():
+                return f"https://player.vimeo.com/video/{vid}"
+        if host == "player.vimeo.com":
+            return url
+
+        return url
