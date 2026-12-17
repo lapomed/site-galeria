@@ -9,7 +9,7 @@ from .models import (
     AboutSection, TeamMember, Timeline, ResearchArea, Partnership,
     Publication, LearningResource, VirtualTour, TourCategory, SocialLink,
     CoalitvsGroup, CoalitvsMember, NavItem, LcpPage, ContactInfo, Event, EventProgramItem,
-    EventRegistration,
+    EventRegistration, HomeVideoSection, HomeAboutBlock,
 )
 
 # ===== CONFIGURAÇÃO DO SITE ADMIN =====
@@ -583,3 +583,52 @@ class ContactInfoAdmin(admin.ModelAdmin):
         if ContactInfo.objects.exists():
             return False
         return super().has_add_permission(request)
+
+
+# ===== HOME - SEÇÕES EDITÁVEIS =====
+
+@admin.register(HomeAboutBlock)
+class HomeAboutBlockAdmin(admin.ModelAdmin):
+    """Seção 'Quem Somos' da home (imagem + textos)."""
+    list_display = ('title', 'active', 'updated_at')
+    list_editable = ('active',)
+    list_filter = ('active',)
+    search_fields = ('title', 'content', 'quote')
+    fieldsets = (
+        ('Imagem (lado esquerdo)', {
+            'fields': ('image',),
+            'description': "Substitui a logo. Deixe vazio para usar a logo padrão.",
+        }),
+        ('Textos (lado direito)', {
+            'fields': ('eyebrow', 'title', 'content', 'quote'),
+        }),
+        ('Visibilidade', {
+            'fields': ('active',),
+            'description': "Quando inativo, a home usa a logo e os textos padrão.",
+        }),
+    )
+
+
+@admin.register(HomeVideoSection)
+class HomeVideoSectionAdmin(admin.ModelAdmin):
+    """Seção 'LAPOMED em vídeo' da home (mosaico + vídeo)."""
+    list_display = ('title', 'active', 'updated_at')
+    list_editable = ('active',)
+    list_filter = ('active',)
+    search_fields = ('title', 'comment')
+    fieldsets = (
+        ('Textos', {
+            'fields': ('eyebrow', 'title', 'comment'),
+        }),
+        ('Vídeo', {
+            'fields': ('video_embed_url', 'video_file'),
+            'description': "Cole um link do YouTube/Vimeo OU envie um arquivo .mp4. O link tem prioridade.",
+        }),
+        ('Mosaico (4 fotos do laboratório)', {
+            'fields': ('foto1', 'foto2', 'foto3', 'foto4'),
+        }),
+        ('Visibilidade', {
+            'fields': ('active',),
+            'description': "Quando inativo, a home usa o vídeo estático padrão.",
+        }),
+    )
