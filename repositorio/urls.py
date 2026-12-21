@@ -19,6 +19,11 @@ urlpatterns = [
     path("arquivo/<int:pk>/excluir/", views.file_delete, name="file_delete"),
     path("arquivo/<int:pk>/baixar/", views.file_download, name="file_download"),
 
+    # Preview (reaproveita o visualizador do acervo)
+    path("arquivo/<int:pk>/geo.json", views.file_geo, name="file_geo"),
+    path("arquivo/<int:pk>/tabela.json", views.file_table, name="file_table"),
+    path("arquivo/<int:pk>/raw", views.file_raw, name="file_raw"),
+
     # Upload multipart (JSON)
     path("upload/iniciar/", views.upload_init, name="upload_init"),
     path("upload/assinar/", views.upload_sign, name="upload_sign"),

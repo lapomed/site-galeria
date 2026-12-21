@@ -151,6 +151,71 @@ class RepositorioTests(TestCase):
         self.assertEqual(t.fields, ["Período", "Sítio"])
 
 
+@override_settings(
+    B2_ENDPOINT="https://s3.example.com", B2_REGION="r",
+    B2_KEY_ID="k", B2_APP_KEY="s", B2_BUCKET="b",
+)
+class PreviewTests(TestCase):
+    """Endpoints de preview na intranet (mapa/3D/imagem/dados) + thumbnails na lista."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = User.objects.create_user("prev", password="x")
+        IntranetAccess.objects.create(user=cls.member, menu_repositorio=True)
+        cls.outsider = User.objects.create_user("prev_out", password="x")
+        IntranetAccess.objects.create(user=cls.outsider, menu_repositorio=False)
+
+    def test_file_geo_404_for_non_map(self):
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.glb", object_key="k/a.glb", status="ready")
+        self.assertEqual(self.client.get(reverse("repositorio:file_geo", args=[f.pk])).status_code, 404)
+
+    def test_file_table_404_for_non_data(self):
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.kml", object_key="k/a.kml", status="ready")
+        self.assertEqual(self.client.get(reverse("repositorio:file_table", args=[f.pk])).status_code, 404)
+
+    def test_file_raw_404_for_map(self):
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.kml", object_key="k/a.kml", status="ready")
+        self.assertEqual(self.client.get(reverse("repositorio:file_raw", args=[f.pk])).status_code, 404)
+
+    def test_preview_requires_menu(self):
+        self.client.force_login(self.outsider)
+        f = RepoFile.objects.create(name="a.kml", object_key="k/a.kml", status="ready")
+        self.assertEqual(self.client.get(reverse("repositorio:file_geo", args=[f.pk])).status_code, 403)
+
+    @mock.patch("acervo.cache.converted", return_value={"type": "FeatureCollection", "features": []})
+    def test_file_geo_returns_geojson_for_map(self, m_conv):
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.kmz", object_key="k/a.kmz", status="ready")
+        r = self.client.get(reverse("repositorio:file_geo", args=[f.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["type"], "FeatureCollection")
+        m_conv.assert_called_once()
+
+    @mock.patch("repositorio.services.open_object")
+    def test_file_raw_streams_image(self, m_open):
+        class _Body:
+            def iter_chunks(self):
+                yield b"img-bytes"
+        m_open.return_value = (_Body(), "image/png")
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.png", object_key="k/a.png", status="ready",
+                                    content_type="image/png")
+        r = self.client.get(reverse("repositorio:file_raw", args=[f.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"img-bytes")
+
+    def test_browse_shows_image_thumb_and_type_icon(self):
+        self.client.force_login(self.member)
+        img = RepoFile.objects.create(name="foto.jpg", object_key="k/foto.jpg", status="ready",
+                                      content_type="image/jpeg")
+        RepoFile.objects.create(name="mapa.kmz", object_key="k/mapa.kmz", status="ready")
+        html = self.client.get(reverse("repositorio:index")).content.decode()
+        self.assertIn(reverse("repositorio:file_raw", args=[img.pk]), html)  # thumbnail real da imagem
+        self.assertIn("🗺️", html)  # ícone de tipo do KMZ
+
+
 class RepoFileAcervoTests(TestCase):
     """Campos/métodos de publicação do acervo público no RepoFile."""
 

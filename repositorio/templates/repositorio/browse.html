@@ -1,6 +1,33 @@
 {% extends 'intranet/base_intranet.html' %}
 {% block title %}Repositório de Arquivos | Intranet{% endblock %}
 {% block page_title %}🗄 Repositório de Arquivos{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<style>
+  /* Modal de pré-visualização — estilos próprios (independem do build do Tailwind) */
+  #previewModal { display: none; position: fixed; inset: 0; z-index: 50; padding: 1rem;
+                  align-items: center; justify-content: center; }
+  #previewModal.pv-open { display: flex; }
+  .pv-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.72); }
+  .pv-card { position: relative; background: #fff; border-radius: 1rem; box-shadow: 0 25px 50px -12px rgba(0,0,0,.45);
+             width: 100%; max-width: 72rem; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; }
+  .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+             padding: .75rem 1.25rem; border-bottom: 1px solid #e5e7eb; }
+  .pv-body { flex: 1 1 auto; overflow: auto; background: #f9fafb; min-height: 0; }
+  .pv-img-wrap { display: flex; align-items: center; justify-content: center; padding: 1rem; min-height: 60vh; }
+  .pv-img { max-width: 100%; max-height: 80vh; object-fit: contain; border-radius: .5rem; }
+  .pv-stage { width: 100%; height: 70vh; }
+  .pv-note { font-size: 12px; color: #6b7280; margin-top: .75rem; }
+  .pv-table { width: 100%; font-size: .875rem; border-collapse: collapse; }
+  .pv-table th { background: #f3f4f6; color: #4b5563; font-weight: 700; text-align: left; padding: .5rem .75rem; }
+  .pv-table td { padding: .5rem .75rem; border-top: 1px solid #f3f4f6; }
+  .pv-msg { padding: 2.5rem; text-align: center; color: #6b7280; }
+</style>
+{% endblock %}
+
 {% block content %}
 
 {# ------------------------------------------------------------------ #}
@@ -72,15 +99,19 @@
 {# ------------------------------------------------------------------ #}
 {% if subfolders %}
 <h2 class="text-xs uppercase tracking-widest text-gray-400 font-semibold mb-3">Pastas</h2>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-x-3 gap-y-5 mb-8">
   {% for sub in subfolders %}
-  <div class="relative bg-white rounded-xl border border-gray-200 hover:border-lapomed-gold transition-colors">
-    <a href="{% url 'repositorio:browse' sub.pk %}" class="flex items-center gap-3 p-4 pr-10">
-      <span class="text-2xl">🗂</span>
-      <span class="text-sm font-medium text-gray-800 truncate">{{ sub.name }}</span>
+  <div class="group relative flex flex-col items-center text-center">
+    <a href="{% url 'repositorio:browse' sub.pk %}" class="flex flex-col items-center w-full rounded-xl p-2 hover:bg-gray-50 transition-colors">
+      <svg viewBox="0 0 24 24" class="w-14 h-14 text-lapomed-gold drop-shadow-sm" fill="currentColor" aria-hidden="true">
+        <path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z" fill="#f0c300"/>
+        <path d="M2 9h20v9c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V9z" fill="#f7d64d"/>
+      </svg>
+      <span class="mt-1 text-xs font-medium text-gray-700 leading-tight break-words w-full px-0.5"
+            style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ sub.name }}</span>
     </a>
-    <details class="absolute top-3 right-2">
-      <summary class="list-none cursor-pointer text-gray-400 hover:text-gray-700 px-1 leading-none">⋮</summary>
+    <details class="absolute top-0 right-0">
+      <summary class="list-none cursor-pointer text-gray-300 group-hover:text-gray-500 hover:!text-gray-800 px-1 leading-none">⋮</summary>
       <div class="absolute right-0 mt-1 z-20 w-56 rounded-xl border border-gray-200 bg-white p-3 shadow-xl text-left">
         <form method="post" action="{% url 'repositorio:folder_rename' sub.pk %}" class="mb-2">
           {% csrf_token %}
@@ -120,7 +151,27 @@
       {% for f in files %}
       <tr class="hover:bg-gray-50">
         <td class="px-4 py-3">
-          <a href="{% url 'repositorio:file_detail' f.pk %}" class="font-medium text-gray-800 hover:text-lapomed-gold">{{ f.name }}</a>
+          <div class="flex items-center gap-3">
+            {% if f.status == 'ready' %}
+            <button type="button"
+                    class="repo-thumb group/thumb relative flex-shrink-0 w-11 h-11 rounded-lg border border-gray-200 bg-gray-50 overflow-hidden flex items-center justify-center hover:border-lapomed-gold focus:outline-none focus:ring-2 focus:ring-lapomed-gold"
+                    title="Pré-visualizar"
+                    data-name="{{ f.name|escapejs }}"
+                    data-kind="{{ f.kind }}"
+                    {% if f.kind == 'map' %}data-geo-url="{% url 'repositorio:file_geo' f.pk %}"{% endif %}
+                    {% if f.kind == 'data' %}data-table-url="{% url 'repositorio:file_table' f.pk %}"{% endif %}
+                    {% if f.kind == 'image' or f.kind == '3d' %}data-raw-url="{% url 'repositorio:file_raw' f.pk %}"{% endif %}>
+              {% if f.kind == 'image' %}
+                <img src="{% url 'repositorio:file_raw' f.pk %}" alt="" loading="lazy" class="w-full h-full object-cover">
+              {% else %}
+                <span class="text-2xl leading-none">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% else %}📄{% endif %}</span>
+              {% endif %}
+            </button>
+            {% else %}
+            <span class="flex-shrink-0 w-11 h-11 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center text-2xl leading-none">⏳</span>
+            {% endif %}
+            <a href="{% url 'repositorio:file_detail' f.pk %}" class="font-medium text-gray-800 hover:text-lapomed-gold">{{ f.name }}</a>
+          </div>
         </td>
         <td class="px-4 py-3 text-gray-500 hidden sm:table-cell uppercase">{{ f.extension|default:f.content_type|default:'—' }}</td>
         <td class="px-4 py-3 text-gray-500 hidden sm:table-cell whitespace-nowrap">{{ f.human_size }}</td>
@@ -149,6 +200,23 @@
       {% endfor %}
     </tbody>
   </table>
+</div>
+
+{# ------------------------------------------------------------------ #}
+{# Modal de pré-visualização (imagem / mapa KMZ / 3D / planilha)      #}
+{# ------------------------------------------------------------------ #}
+<div id="previewModal" class="fixed inset-0 z-50 items-center justify-center p-4">
+  <div id="previewBackdrop" class="pv-backdrop"></div>
+  <div class="pv-card">
+    <div class="pv-head">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="previewKind" class="uppercase font-bold tracking-wide text-lapomed-gold whitespace-nowrap" style="font-size:11px"></span>
+        <h3 id="previewTitle" class="font-serif text-lg text-gray-900 truncate"></h3>
+      </div>
+      <button type="button" id="previewClose" class="flex-shrink-0 text-gray-400 hover:text-gray-800 text-2xl leading-none px-2" aria-label="Fechar">&times;</button>
+    </div>
+    <div id="previewBody" class="pv-body"></div>
+  </div>
 </div>
 {% endblock %}
 
@@ -388,6 +456,109 @@
   dropZone.addEventListener('drop', function (e) {
     if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
   });
+})();
+</script>
+
+<script>
+/* ---- Modal de pré-visualização estilo galeria ---- */
+(function () {
+  "use strict";
+  var modal = document.getElementById('previewModal');
+  if (!modal) return;
+  var body = document.getElementById('previewBody');
+  var titleEl = document.getElementById('previewTitle');
+  var kindEl = document.getElementById('previewKind');
+  var mapInstance = null;
+
+  var KIND_LABEL = { map: '🗺️ Mapa', '3d': '🧊 Modelo 3D', data: '📊 Dados', image: '🖼️ Imagem', other: '📄 Arquivo' };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    });
+  }
+
+  function openModal() { modal.classList.add('pv-open'); }
+
+  function closeModal() {
+    modal.classList.remove('pv-open');
+    if (mapInstance) { try { mapInstance.remove(); } catch (e) {} mapInstance = null; }
+    body.innerHTML = '';
+  }
+
+  function renderImage(url) {
+    body.innerHTML = '<div class="pv-img-wrap"><img src="' + esc(url) + '" alt="" class="pv-img"></div>';
+  }
+
+  function render3d(url, name) {
+    body.innerHTML = '<model-viewer src="' + esc(url) + '" camera-controls auto-rotate shadow-intensity="1" ' +
+      'class="pv-stage" style="background:#f3f4f6" alt="' + esc(name) + '"></model-viewer>';
+  }
+
+  function renderMap(url) {
+    body.innerHTML = '<div id="preview-map" class="pv-stage"></div>';
+    var map = L.map('preview-map').setView([37.5, 18], 5);
+    mapInstance = map;
+    var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/', _o = { maxZoom: 19, maxNativeZoom: 16 };
+    var bNat = L.tileLayer(ESRI + 'NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles &copy; Esri — National Geographic' }, _o));
+    var bTopo = L.tileLayer(ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles &copy; Esri' }, _o));
+    var bSat = L.layerGroup([
+      L.tileLayer(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', Object.assign({ attribution: 'Tiles &copy; Esri — Maxar, Earthstar Geographics' }, _o)),
+      L.tileLayer(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', Object.assign({}, _o))
+    ]);
+    bNat.addTo(map);
+    L.control.layers({ 'NatGeo': bNat, 'Terreno': bTopo, 'Satélite': bSat }, null, { position: 'topright' }).addTo(map);
+    setTimeout(function () { map.invalidateSize(); }, 60);
+    fetch(url).then(function (r) { return r.json(); }).then(function (gj) {
+      var layer = L.geoJSON(gj, {
+        style: { color: '#f0c300', weight: 2, fillOpacity: .15 },
+        pointToLayer: function (f, ll) { return L.circleMarker(ll, { radius: 6, color: '#1a1a1a', weight: 2, fillColor: '#f0c300', fillOpacity: 1 }); },
+        onEachFeature: function (f, l) { if (f.properties && f.properties.name) l.bindPopup('<b>' + esc(f.properties.name) + '</b>'); }
+      }).addTo(map);
+      try { map.fitBounds(layer.getBounds(), { padding: [30, 30] }); } catch (e) {}
+    }).catch(function () {
+      body.innerHTML = '<p class="pv-msg">Não foi possível carregar o mapa deste arquivo.</p>';
+    });
+  }
+
+  function renderTable(url) {
+    body.innerHTML = '<p class="pv-msg">Carregando prévia…</p>';
+    fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.columns || !d.columns.length) { body.innerHTML = '<p class="pv-msg">Sem dados para exibir.</p>'; return; }
+      var h = '<div style="padding:1rem;overflow:auto"><table class="pv-table"><thead><tr>';
+      d.columns.forEach(function (c) { h += '<th>' + esc(c) + '</th>'; });
+      h += '</tr></thead><tbody>';
+      (d.rows || []).forEach(function (row) {
+        h += '<tr>';
+        row.forEach(function (v) { h += '<td>' + esc(v) + '</td>'; });
+        h += '</tr>';
+      });
+      h += '</tbody></table>';
+      h += '<p class="pv-note">' + (d.truncated ? 'Prévia das primeiras ' + (d.rows || []).length + ' linhas · baixe o arquivo para ver tudo.' : (d.rows || []).length + ' linha(s).') + '</p></div>';
+      body.innerHTML = h;
+    }).catch(function () { body.innerHTML = '<p class="pv-msg">Não foi possível carregar os dados.</p>'; });
+  }
+
+  function openPreview(btn) {
+    var kind = btn.getAttribute('data-kind') || 'other';
+    var name = btn.getAttribute('data-name') || '';
+    titleEl.textContent = name;
+    kindEl.textContent = KIND_LABEL[kind] || KIND_LABEL.other;
+    body.innerHTML = '';
+    openModal();
+    if (kind === 'image') renderImage(btn.getAttribute('data-raw-url'));
+    else if (kind === '3d') render3d(btn.getAttribute('data-raw-url'), name);
+    else if (kind === 'map') renderMap(btn.getAttribute('data-geo-url'));
+    else if (kind === 'data') renderTable(btn.getAttribute('data-table-url'));
+    else body.innerHTML = '<div class="pv-msg"><div style="font-size:3rem;margin-bottom:.5rem">📄</div>Pré-visualização indisponível para este tipo de arquivo.</div>';
+  }
+
+  document.querySelectorAll('.repo-thumb').forEach(function (btn) {
+    btn.addEventListener('click', function () { openPreview(btn); });
+  });
+  document.getElementById('previewClose').addEventListener('click', closeModal);
+  document.getElementById('previewBackdrop').addEventListener('click', closeModal);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('pv-open')) closeModal(); });
 })();
 </script>
 {% endblock %}

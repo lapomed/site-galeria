@@ -2,7 +2,7 @@ import json
 
 from django.contrib import messages
 from django.db.models import ProtectedError
-from django.http import JsonResponse, Http404
+from django.http import JsonResponse, Http404, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 from django.utils.text import slugify
@@ -201,6 +201,55 @@ def file_download(request, pk):
         messages.error(request, "Armazenamento não configurado.")
         return redirect("repositorio:file_detail", pk=obj.pk)
     return redirect(url)
+
+
+# ---------------------------------------------------------------------------
+# Preview na intranet (mapa/3D/imagem/dados) — reaproveita o visualizador do
+# acervo público, mas gateado pelo menu do repositório (vale p/ privados também)
+# ---------------------------------------------------------------------------
+# Tipos cujo visualizador precisa dos bytes no navegador (imagem = thumbnail + popup).
+RAW_PREVIEW_KINDS = {"3d", "image"}
+
+
+@menu_required(MENU)
+def file_geo(request, pk):
+    """GeoJSON de um KMZ/KML para o mapa do preview."""
+    from acervo import cache as acervo_cache
+    obj = get_object_or_404(RepoFile, pk=pk)
+    if obj.kind() != "map":
+        raise Http404
+    try:
+        return JsonResponse(acervo_cache.converted(obj, "map"))
+    except services.STORAGE_ERRORS:
+        return JsonResponse({"error": "storage"}, status=503)
+
+
+@menu_required(MENU)
+def file_table(request, pk):
+    """Tabela (colunas/linhas) de uma planilha para o preview."""
+    from acervo import cache as acervo_cache
+    obj = get_object_or_404(RepoFile, pk=pk)
+    if obj.kind() != "data":
+        raise Http404
+    try:
+        return JsonResponse(acervo_cache.converted(obj, "data"))
+    except services.STORAGE_ERRORS:
+        return JsonResponse({"error": "storage"}, status=503)
+
+
+@menu_required(MENU)
+def file_raw(request, pk):
+    """Transmite os bytes (imagem/3D) pela origem do site — thumbnail e popup."""
+    obj = get_object_or_404(RepoFile, pk=pk)
+    if obj.kind() not in RAW_PREVIEW_KINDS or obj.status != "ready":
+        raise Http404
+    try:
+        body, ctype = services.open_object(obj.object_key)
+    except services.STORAGE_ERRORS:
+        raise Http404
+    resp = StreamingHttpResponse(body.iter_chunks(), content_type=obj.content_type or ctype)
+    resp["Content-Disposition"] = "inline"
+    return resp
 
 
 # ---------------------------------------------------------------------------
