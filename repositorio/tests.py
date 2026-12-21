@@ -215,6 +215,36 @@ class PreviewTests(TestCase):
         self.assertIn(reverse("repositorio:file_raw", args=[img.pk]), html)  # thumbnail real da imagem
         self.assertIn("🗺️", html)  # ícone de tipo do KMZ
 
+    def test_file_raw_404_for_non_previewable(self):
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.docx", object_key="k/a.docx", status="ready")
+        self.assertEqual(self.client.get(reverse("repositorio:file_raw", args=[f.pk])).status_code, 404)
+
+    @mock.patch("repositorio.services.open_object")
+    def test_file_raw_streams_pdf(self, m_open):
+        class _Body:
+            def iter_chunks(self):
+                yield b"%PDF-1.7 bytes"
+        m_open.return_value = (_Body(), "application/pdf")
+        self.client.force_login(self.member)
+        f = RepoFile.objects.create(name="a.pdf", object_key="k/a.pdf", status="ready",
+                                    content_type="application/pdf")
+        r = self.client.get(reverse("repositorio:file_raw", args=[f.pk]))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.7 bytes")
+        # precisa poder ser embutido em iframe de mesma origem (não DENY)
+        self.assertNotEqual(r.get("X-Frame-Options", ""), "DENY")
+
+    def test_browse_pdf_is_previewable(self):
+        self.client.force_login(self.member)
+        pdf = RepoFile.objects.create(name="artigo.pdf", object_key="k/artigo.pdf", status="ready",
+                                      content_type="application/pdf")
+        html = self.client.get(reverse("repositorio:index")).content.decode()
+        # a miniatura do PDF deve apontar para o endpoint de bytes (abre no popup)
+        self.assertIn('data-raw-url="' + reverse("repositorio:file_raw", args=[pdf.pk]), html)
+        self.assertIn('data-kind="pdf"', html)
+
 
 class RepoFileAcervoTests(TestCase):
     """Campos/métodos de publicação do acervo público no RepoFile."""
@@ -226,7 +256,8 @@ class RepoFileAcervoTests(TestCase):
         self.assertEqual(RepoFile(name="a.gltf").kind(), "3d")
         self.assertEqual(RepoFile(name="a.xlsx").kind(), "data")
         self.assertEqual(RepoFile(name="a.jpg").kind(), "image")
-        self.assertEqual(RepoFile(name="a.pdf").kind(), "other")
+        self.assertEqual(RepoFile(name="a.pdf").kind(), "pdf")
+        self.assertEqual(RepoFile(name="a.docx").kind(), "other")
 
     def test_display_title_cai_para_name(self):
         self.assertEqual(RepoFile(name="orig.kml").display_title(), "orig.kml")

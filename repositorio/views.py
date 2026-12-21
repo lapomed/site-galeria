@@ -207,8 +207,9 @@ def file_download(request, pk):
 # Preview na intranet (mapa/3D/imagem/dados) — reaproveita o visualizador do
 # acervo público, mas gateado pelo menu do repositório (vale p/ privados também)
 # ---------------------------------------------------------------------------
-# Tipos cujo visualizador precisa dos bytes no navegador (imagem = thumbnail + popup).
-RAW_PREVIEW_KINDS = {"3d", "image"}
+# Tipos cujo visualizador precisa dos bytes no navegador
+# (imagem = thumbnail + popup; 3d = model-viewer; pdf = iframe nativo do navegador).
+RAW_PREVIEW_KINDS = {"3d", "image", "pdf"}
 
 
 @menu_required(MENU)

@@ -128,6 +128,7 @@ class RepoFile(models.Model):
         "glb": "3d", "gltf": "3d",
         "xlsx": "data", "xls": "data", "csv": "data",
         "jpg": "image", "jpeg": "image", "png": "image", "webp": "image", "gif": "image",
+        "pdf": "pdf",
     }
 
     class Meta:

@@ -160,11 +160,11 @@
                     data-kind="{{ f.kind }}"
                     {% if f.kind == 'map' %}data-geo-url="{% url 'repositorio:file_geo' f.pk %}"{% endif %}
                     {% if f.kind == 'data' %}data-table-url="{% url 'repositorio:file_table' f.pk %}"{% endif %}
-                    {% if f.kind == 'image' or f.kind == '3d' %}data-raw-url="{% url 'repositorio:file_raw' f.pk %}"{% endif %}>
+                    {% if f.kind == 'image' or f.kind == '3d' or f.kind == 'pdf' %}data-raw-url="{% url 'repositorio:file_raw' f.pk %}"{% endif %}>
               {% if f.kind == 'image' %}
                 <img src="{% url 'repositorio:file_raw' f.pk %}" alt="" loading="lazy" class="w-full h-full object-cover">
               {% else %}
-                <span class="text-2xl leading-none">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% else %}📄{% endif %}</span>
+                <span class="text-2xl leading-none">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% elif f.kind == 'pdf' %}📕{% else %}📄{% endif %}</span>
               {% endif %}
             </button>
             {% else %}
@@ -470,7 +470,7 @@
   var kindEl = document.getElementById('previewKind');
   var mapInstance = null;
 
-  var KIND_LABEL = { map: '🗺️ Mapa', '3d': '🧊 Modelo 3D', data: '📊 Dados', image: '🖼️ Imagem', other: '📄 Arquivo' };
+  var KIND_LABEL = { map: '🗺️ Mapa', '3d': '🧊 Modelo 3D', data: '📊 Dados', image: '🖼️ Imagem', pdf: '📕 PDF', other: '📄 Arquivo' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
@@ -493,6 +493,11 @@
   function render3d(url, name) {
     body.innerHTML = '<model-viewer src="' + esc(url) + '" camera-controls auto-rotate shadow-intensity="1" ' +
       'class="pv-stage" style="background:#f3f4f6" alt="' + esc(name) + '"></model-viewer>';
+  }
+
+  function renderPdf(url, name) {
+    body.innerHTML = '<iframe src="' + esc(url) + '" class="pv-stage" title="' + esc(name) + '" ' +
+      'style="border:0;background:#fff"></iframe>';
   }
 
   function renderMap(url) {
@@ -548,6 +553,7 @@
     openModal();
     if (kind === 'image') renderImage(btn.getAttribute('data-raw-url'));
     else if (kind === '3d') render3d(btn.getAttribute('data-raw-url'), name);
+    else if (kind === 'pdf') renderPdf(btn.getAttribute('data-raw-url'), name);
     else if (kind === 'map') renderMap(btn.getAttribute('data-geo-url'));
     else if (kind === 'data') renderTable(btn.getAttribute('data-table-url'));
     else body.innerHTML = '<div class="pv-msg"><div style="font-size:3rem;margin-bottom:.5rem">📄</div>Pré-visualização indisponível para este tipo de arquivo.</div>';
