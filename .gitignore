@@ -67,3 +67,7 @@ scripts/download_report.txt
 
 # Claude scheduled tasks lock
 .claude/scheduled_tasks.lock
+
+# tool scratch
+.claude-flow/
+.claude/
