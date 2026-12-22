@@ -196,3 +196,19 @@ class SavedView(models.Model):
         if self.per_page:
             params["per_page"] = self.per_page
         return urlencode(params)
+
+
+class RepoViewPref(models.Model):
+    """Visão preferida do Repositório por usuário: tabela, ícones ou galeria."""
+    VIEW_CHOICES = [("table", "Tabela"), ("icons", "Ícones"), ("gallery", "Galeria")]
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, related_name="repo_view_pref", on_delete=models.CASCADE,
+    )
+    view = models.CharField(max_length=10, choices=VIEW_CHOICES, default="table")
+
+    class Meta:
+        verbose_name = "Preferência de visão do repositório"
+        verbose_name_plural = "Preferências de visão do repositório"
+
+    def __str__(self):
+        return f"{self.user}: {self.view}"

@@ -13,7 +13,9 @@ from django.views.decorators.http import require_POST
 from intranet.permissions import menu_required
 
 from . import services
-from .models import RepoFolder, RepoFile, MetadataTemplate, SavedView
+from .models import RepoFolder, RepoFile, MetadataTemplate, SavedView, RepoViewPref
+
+VIEW_MODES = {"table", "icons", "gallery"}
 
 MENU = "repositorio"
 
@@ -100,7 +102,16 @@ def _browse(request, folder):
     params_no_sort = urlencode(base)
     params_no_page = urlencode({**base, **({"sort": sort} if sort != DEFAULT_SORT else {})})
 
+    # Visão (tabela/ícones/galeria) persistida por usuário; ?view= troca e salva.
+    pref, _ = RepoViewPref.objects.get_or_create(user=request.user)
+    req_view = request.GET.get("view")
+    if req_view in VIEW_MODES and req_view != pref.view:
+        pref.view = req_view
+        pref.save(update_fields=["view"])
+    view_mode = pref.view if pref.view in VIEW_MODES else "table"
+
     return render(request, "repositorio/browse.html", {
+        "view_mode": view_mode,
         "folder": folder,
         "breadcrumb": folder.breadcrumb() if folder else [],
         "subfolders": subfolders,

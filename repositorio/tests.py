@@ -516,3 +516,27 @@ class SavedViewTests(TestCase):
         self.client.force_login(self.outsider)
         r = self.client.post(reverse("repositorio:saved_view_create"), {"name": "X"})
         self.assertEqual(r.status_code, 403)
+
+
+class RepoViewPrefTests(TestCase):
+    """Seletor de visão (tabela/ícones/galeria) persistido por usuário."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.u = User.objects.create_user("rvp", password="x")
+        IntranetAccess.objects.create(user=cls.u, menu_repositorio=True)
+
+    def test_default_table(self):
+        self.client.force_login(self.u)
+        self.assertEqual(self.client.get(reverse("repositorio:index")).context["view_mode"], "table")
+
+    def test_view_switch_persists(self):
+        from .models import RepoViewPref
+        self.client.force_login(self.u)
+        self.assertEqual(self.client.get(reverse("repositorio:index") + "?view=gallery").context["view_mode"], "gallery")
+        self.assertEqual(RepoViewPref.objects.get(user=self.u).view, "gallery")
+        # sem ?view= mantém a última escolhida
+        self.assertEqual(self.client.get(reverse("repositorio:index")).context["view_mode"], "gallery")
+
+    def test_invalid_view_ignored(self):
+        self.client.force_login(self.u)
+        self.assertEqual(self.client.get(reverse("repositorio:index") + "?view=xxx").context["view_mode"], "table")
