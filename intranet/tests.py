@@ -1079,3 +1079,101 @@ class DashboardExtraWidgetsTests(TestCase):
         self.client.force_login(self.a)
         self.client.post(reverse("intranet:userlink_delete", args=[link.pk]))
         self.assertFalse(UserLink.objects.filter(pk=link.pk).exists())
+
+
+class DashboardCustomizationTests(TestCase):
+    """Tamanho (cols/rows), cor/ícone por widget e atalhos customizáveis."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.u = User.objects.create_user("cz", password="x")
+        IntranetAccess.objects.create(user=cls.u, is_manager=True)
+
+    def setUp(self):
+        self.client.force_login(self.u)
+
+    # --- tamanho / cor / ícone por widget ---
+    def test_widget_save_persists_span_color_icon(self):
+        from .models import DashboardLayout
+        r = self.client.post(reverse("intranet:dashboard_widget_save"),
+                             data=json.dumps({"key": "atalhos", "cols": 3, "rows": 2,
+                                              "color": "#30D158", "icon": "fa-solid fa-star"}),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        s = DashboardLayout.objects.get(user=self.u).settings["atalhos"]
+        self.assertEqual((s["cols"], s["rows"], s["color"], s["icon"]),
+                         (3, 2, "#30D158", "fa-solid fa-star"))
+
+    def test_widget_save_rejects_unknown_key(self):
+        self.assertEqual(self.client.post(reverse("intranet:dashboard_widget_save"),
+                         data=json.dumps({"key": "nope", "cols": 2}),
+                         content_type="application/json").status_code, 400)
+
+    def test_widget_save_clamps_invalid_span(self):
+        from .models import DashboardLayout
+        self.client.post(reverse("intranet:dashboard_widget_save"),
+                         data=json.dumps({"key": "relogio", "cols": 9, "rows": 7}),
+                         content_type="application/json")
+        s = DashboardLayout.objects.get(user=self.u).settings["relogio"]
+        self.assertEqual(s["cols"], 1)  # 9 inválido -> fallback 1
+        self.assertEqual(s["rows"], 1)
+
+    def test_descriptor_applies_override_in_context(self):
+        from .models import DashboardLayout
+        DashboardLayout.objects.create(user=self.u, order=["atalhos"],
+                                       settings={"atalhos": {"cols": 3, "rows": 2, "color": "#FF375F"}})
+        enabled = self.client.get(reverse("intranet:dashboard")).context["enabled"]
+        w = next(x for x in enabled if x["key"] == "atalhos")
+        self.assertEqual((w["cols"], w["rows"], w["color"]), (3, 2, "#FF375F"))
+
+    # --- atalhos ---
+    def test_shortcuts_default_when_empty(self):
+        sc = self.client.get(reverse("intranet:dashboard")).context["user_shortcuts"]
+        self.assertEqual([s["label"] for s in sc], ["Projetos", "Eventos", "Arquivos", "Conteúdo"])
+
+    def test_shortcut_add_internal_seeds_defaults_first(self):
+        from .models import UserShortcut
+        self.client.post(reverse("intranet:shortcut_add"), {"target": "equipe"})
+        labels = list(UserShortcut.objects.filter(user=self.u).values_list("label", flat=True))
+        self.assertEqual(labels, ["Projetos", "Eventos", "Arquivos", "Conteúdo", "Equipe"])
+
+    def test_shortcut_add_external_normalizes_scheme(self):
+        from .models import UserShortcut
+        self.client.post(reverse("intranet:shortcut_add"),
+                         {"label": "USP", "external_url": "usp.br"})
+        s = UserShortcut.objects.get(user=self.u, label="USP")
+        self.assertEqual(s.external_url, "https://usp.br")
+
+    def test_shortcut_save_and_delete_scoped_to_owner(self):
+        from .models import UserShortcut
+        other = User.objects.create_user("oth", password="x")
+        IntranetAccess.objects.create(user=other, is_manager=True)
+        mine = UserShortcut.objects.create(user=self.u, label="Meu", target="projetos")
+        # outro usuário não edita nem apaga o meu
+        self.client.force_login(other)
+        self.client.post(reverse("intranet:shortcut_save", args=[mine.pk]), {"color": "#FF375F"})
+        self.assertNotEqual(UserShortcut.objects.get(pk=mine.pk).color, "#FF375F")
+        self.client.post(reverse("intranet:shortcut_delete", args=[mine.pk]))
+        self.assertTrue(UserShortcut.objects.filter(pk=mine.pk).exists())
+        # dono edita e apaga
+        self.client.force_login(self.u)
+        self.client.post(reverse("intranet:shortcut_save", args=[mine.pk]), {"color": "#FF375F"})
+        self.assertEqual(UserShortcut.objects.get(pk=mine.pk).color, "#FF375F")
+
+    def test_shortcut_reorder(self):
+        from .models import UserShortcut
+        a = UserShortcut.objects.create(user=self.u, label="A", target="projetos", order=0)
+        b = UserShortcut.objects.create(user=self.u, label="B", target="eventos", order=1)
+        self.client.post(reverse("intranet:shortcut_reorder"),
+                         data=json.dumps({"order": [b.pk, a.pk]}), content_type="application/json")
+        self.assertEqual(list(UserShortcut.objects.filter(user=self.u).values_list("label", flat=True)), ["B", "A"])
+
+    # --- navegação nos widgets ---
+    def test_calendar_days_and_team_avatars_are_links(self):
+        from .models import DashboardLayout
+        from core.models import TeamMember
+        TeamMember.objects.create(name="Fulano", active=True, order=0)
+        DashboardLayout.objects.create(user=self.u, order=["calendario", "equipe"])
+        h = self.client.get(reverse("intranet:dashboard")).content.decode()
+        self.assertIn(reverse("intranet:calendar"), h)          # calendário clicável
+        # avatar leva à edição do membro (gestor pode editar 'equipe')
+        self.assertIn("/intranet/conteudo/equipe/", h)

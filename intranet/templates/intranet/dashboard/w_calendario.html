@@ -3,7 +3,7 @@
   <thead><tr>{% for d in cal_weekday_labels %}<th>{{ d }}</th>{% endfor %}</tr></thead>
   <tbody>
     {% for week in cal_weeks %}<tr>{% for day in week %}
-      <td>{% if day %}<span class="d{% if day == cal_today_day %} now{% elif day in cal_event_days %} ev{% endif %}">{{ day }}</span>{% endif %}</td>
+      <td>{% if day %}<a class="d{% if day == cal_today_day %} now{% elif day in cal_event_days %} ev{% endif %}" href="{% url 'intranet:calendar' %}" title="Ver eventos">{{ day }}</a>{% endif %}</td>
     {% endfor %}</tr>{% endfor %}
   </tbody>
 </table>

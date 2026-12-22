@@ -436,6 +436,8 @@ class DashboardLayout(models.Model):
         settings.AUTH_USER_MODEL, related_name="dashboard_layout", on_delete=models.CASCADE,
     )
     order = models.JSONField(default=list, verbose_name="Ordem dos widgets")
+    # Override por widget: {"<key>": {"cols":1-3,"rows":1-2,"color":"#hex","icon":"fa-..."}}
+    settings = models.JSONField(default=dict, blank=True, verbose_name="Ajustes dos widgets")
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -471,6 +473,28 @@ class UserLink(models.Model):
         ordering = ["order", "id"]
         verbose_name = "Link do painel"
         verbose_name_plural = "Links do painel"
+
+    def __str__(self):
+        return self.label
+
+
+class UserShortcut(models.Model):
+    """Atalho do widget 'Atalhos' do painel (por usuário). Interno (target de um
+    catálogo de telas) ou externo (URL colada). Cor e ícone editáveis."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="dashboard_shortcuts", on_delete=models.CASCADE,
+    )
+    label = models.CharField(max_length=80, verbose_name="Nome")
+    icon = models.CharField(max_length=60, default="fa-solid fa-link")
+    color = models.CharField(max_length=7, default="#0A84FF")
+    target = models.CharField(max_length=40, blank=True, verbose_name="Destino interno")
+    external_url = models.URLField(max_length=500, blank=True, verbose_name="URL externa")
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Atalho do painel"
+        verbose_name_plural = "Atalhos do painel"
 
     def __str__(self):
         return self.label

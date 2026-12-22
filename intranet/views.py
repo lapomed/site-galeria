@@ -27,7 +27,7 @@ from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledMo
 from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
-    MuralPost, ContentCardConfig, DashboardLayout, QuickNote, UserLink,
+    MuralPost, ContentCardConfig, DashboardLayout, QuickNote, UserLink, UserShortcut,
 )
 from . import content_cards as cc
 from . import dashboard_widgets as dw
@@ -180,38 +180,56 @@ def dashboard(request):
         repo_recent, repo_count, recent_media = [], 0, []
     quicknote = QuickNote.objects.filter(user=request.user).first()
     user_links = list(UserLink.objects.filter(user=request.user))
+    can_edit_equipe = can_edit_content(request.user, "equipe")
 
     # --- Montagem dos widgets (ordem por usuário) --------------------------
     configs = {c.slug: c for c in ContentCardConfig.objects.all()}
     all_keys, known = _dashboard_known_keys(request.user)
     layout = DashboardLayout.objects.filter(user=request.user).first()
     order = dw.sanitize_order(layout.order if layout else dw.DEFAULT_ORDER, known)
+    overrides = (layout.settings or {}) if layout else {}
     available_keys = [k for k in all_keys if k not in order]
 
+    def _apply_span_color(d, size, base_color, base_icon, ov):
+        """Aplica override (cols/rows/color/icon) por usuário sobre os defaults."""
+        bc, br = dw.default_span(size)
+        d["cols"] = dw.clamp_cols(ov.get("cols"), bc)
+        d["rows"] = dw.clamp_rows(ov.get("rows"), br)
+        d["color"] = cc.clean_color(ov.get("color")) or base_color
+        d["icon"] = cc.clean_icon(ov.get("icon")) or base_icon
+        return d
+
     def descriptor(key):
+        ov = overrides.get(key) or {}
         if key.startswith("content:"):
             slug = key.split(":", 1)[1]
-            d = cc.default_for(slug)
+            dft = cc.default_for(slug)
             cfg = configs.get(slug)
             reg = CONTENT_REGISTRY[slug]
-            return {
+            d = {
                 "key": key, "size": "sm",
                 "partial": "intranet/dashboard/w_content.html",
                 "title": (cfg.label if cfg and cfg.label else reg["label"]),
-                "icon": (cfg.icon if cfg and cfg.icon else d["icon"]),
-                "color": (cfg.color if cfg and cfg.color else d["color"]),
                 "count": reg["model"].objects.count(),
                 "url": reverse("intranet:content_list", args=[slug]),
             }
+            base_color = cfg.color if cfg and cfg.color else dft["color"]
+            base_icon = cfg.icon if cfg and cfg.icon else dft["icon"]
+            return _apply_span_color(d, "sm", base_color, base_icon, ov)
         meta = dw.CORE_WIDGETS[key]
-        return {
-            "key": key, "title": meta["title"], "icon": meta["icon"],
-            "size": meta["size"], "color": "#0A84FF",
+        d = {
+            "key": key, "title": meta["title"], "size": meta["size"],
             "partial": f"intranet/dashboard/w_{key}.html",
         }
+        return _apply_span_color(d, meta["size"], "#0A84FF", meta["icon"], ov)
 
     enabled = [descriptor(k) for k in order]
     available = [descriptor(k) for k in available_keys]
+
+    # Atalhos do usuário (semeia os padrões se o widget está ligado e ainda vazio)
+    if "atalhos" in order:
+        _ensure_user_shortcuts(request.user)
+    user_shortcuts = _resolved_shortcuts(request.user)
 
     ctx = {
         "my_tasks": my_tasks, "upcoming_deadlines": upcoming_deadlines,
@@ -221,9 +239,46 @@ def dashboard(request):
         "team_count": team_count, "repo_recent": repo_recent, "repo_count": repo_count,
         "recent_media": recent_media, "quicknote": quicknote, "user_links": user_links,
         "enabled": enabled, "available": available,
+        "user_shortcuts": user_shortcuts, "can_edit_equipe": can_edit_equipe,
+        "shortcut_targets": dw.SHORTCUT_TARGETS,
+        "widget_colors": cc.COLOR_PALETTE, "widget_icons": cc.ICON_CHOICES,
     }
     ctx.update(_month_calendar(now))
     return render(request, "intranet/dashboard.html", ctx)
+
+
+# --- Atalhos do painel (widget "Atalhos", por usuário) ---------------------
+def _ensure_user_shortcuts(user):
+    """Semeia os atalhos padrão a 1ª vez que o usuário precisa editá-los."""
+    qs = UserShortcut.objects.filter(user=user)
+    if not qs.exists():
+        for i, key in enumerate(dw.DEFAULT_SHORTCUTS):
+            t = dw.SHORTCUT_TARGETS[key]
+            UserShortcut.objects.create(
+                user=user, label=t["label"], icon=t["icon"], color=t["color"],
+                target=key, order=i,
+            )
+    return UserShortcut.objects.filter(user=user)
+
+
+def _shortcut_href(sc):
+    if sc.target and sc.target in dw.SHORTCUT_TARGETS:
+        try:
+            return reverse(dw.SHORTCUT_TARGETS[sc.target]["url"])
+        except Exception:
+            return "#"
+    return sc.external_url or "#"
+
+
+def _resolved_shortcuts(user):
+    """Lista pronta p/ template. Usa as linhas do usuário; se vazio, os padrões."""
+    rows = list(UserShortcut.objects.filter(user=user))
+    if rows:
+        return [{"pk": s.pk, "label": s.label, "icon": s.icon, "color": s.color,
+                 "href": _shortcut_href(s)} for s in rows]
+    return [{"pk": None, "label": dw.SHORTCUT_TARGETS[k]["label"],
+             "icon": dw.SHORTCUT_TARGETS[k]["icon"], "color": dw.SHORTCUT_TARGETS[k]["color"],
+             "href": reverse(dw.SHORTCUT_TARGETS[k]["url"])} for k in dw.DEFAULT_SHORTCUTS]
 
 
 @intranet_required
@@ -270,6 +325,113 @@ def userlink_add(request):
 def userlink_delete(request, pk):
     get_object_or_404(UserLink, pk=pk, user=request.user).delete()
     return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def dashboard_widget_save(request):
+    """Salva override (cols/rows/color/icon) de um widget do painel (JSON)."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        data = {}
+    key = data.get("key") or ""
+    _all, known = _dashboard_known_keys(request.user)
+    if key not in known:
+        return JsonResponse({"ok": False, "error": "widget desconhecido"}, status=400)
+    entry = {}
+    if "cols" in data:
+        entry["cols"] = dw.clamp_cols(data.get("cols"), 1)
+    if "rows" in data:
+        entry["rows"] = dw.clamp_rows(data.get("rows"), 1)
+    if data.get("color"):
+        c = cc.clean_color(data.get("color"))
+        if c:
+            entry["color"] = c
+    if data.get("icon"):
+        ic = cc.clean_icon(data.get("icon"))
+        if ic:
+            entry["icon"] = ic
+    layout, _ = DashboardLayout.objects.get_or_create(user=request.user)
+    s = dict(layout.settings or {})
+    s[key] = {**(s.get(key) or {}), **entry}
+    layout.settings = s
+    layout.save(update_fields=["settings", "updated_at"])
+    return JsonResponse({"ok": True, "settings": s[key]})
+
+
+@intranet_required
+@require_POST
+def shortcut_add(request):
+    """Adiciona um atalho (interno via target do catálogo, ou externo via URL)."""
+    _ensure_user_shortcuts(request.user)
+    target = (request.POST.get("target") or "").strip()
+    label = (request.POST.get("label") or "").strip()[:80]
+    nxt = UserShortcut.objects.filter(user=request.user).count()
+    if target in dw.SHORTCUT_TARGETS:
+        t = dw.SHORTCUT_TARGETS[target]
+        UserShortcut.objects.create(
+            user=request.user, label=label or t["label"], icon=t["icon"],
+            color=cc.clean_color(request.POST.get("color")) or t["color"],
+            target=target, order=nxt,
+        )
+    else:
+        url = (request.POST.get("external_url") or "").strip()[:500]
+        if label and url:
+            if not url.startswith(("http://", "https://")):
+                url = "https://" + url
+            UserShortcut.objects.create(
+                user=request.user, label=label,
+                icon=cc.clean_icon(request.POST.get("icon")) or "fa-solid fa-link",
+                color=cc.clean_color(request.POST.get("color")) or "#0A84FF",
+                external_url=url, order=nxt,
+            )
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def shortcut_save(request, pk):
+    """Edita rótulo/cor/ícone de um atalho do usuário."""
+    sc = get_object_or_404(UserShortcut, pk=pk, user=request.user)
+    label = (request.POST.get("label") or "").strip()[:80]
+    if label:
+        sc.label = label
+    c = cc.clean_color(request.POST.get("color"))
+    if c:
+        sc.color = c
+    ic = cc.clean_icon(request.POST.get("icon"))
+    if ic:
+        sc.icon = ic
+    sc.save()
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def shortcut_delete(request, pk):
+    get_object_or_404(UserShortcut, pk=pk, user=request.user).delete()
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def shortcut_reorder(request):
+    """Reordena os atalhos do usuário (JSON {order:[pk,...]})."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        data = {}
+    ids = data.get("order") or []
+    owned = {s.pk: s for s in UserShortcut.objects.filter(user=request.user)}
+    i = 0
+    for pk in ids:
+        s = owned.get(pk)
+        if s:
+            s.order = i
+            s.save(update_fields=["order"])
+            i += 1
+    return JsonResponse({"ok": True})
 
 
 @intranet_required

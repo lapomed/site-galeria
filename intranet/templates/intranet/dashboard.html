@@ -5,28 +5,42 @@
 {% block extra_head %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <style>
-  .dw-grid{display:grid;grid-template-columns:1fr;gap:18px}
+  /* ---- Grade: largura (1-3 colunas) + altura (1-2 linhas), preenchimento dense ---- */
+  .dw-grid{display:grid;grid-template-columns:1fr;grid-auto-rows:170px;gap:18px;grid-auto-flow:row dense}
   @media(min-width:700px){.dw-grid{grid-template-columns:repeat(2,1fr)}}
   @media(min-width:1050px){.dw-grid{grid-template-columns:repeat(3,1fr)}}
-  .dw-lg{grid-column:1/-1}
-  @media(min-width:1050px){.dw-lg{grid-column:span 2}}
+  .dw-c2{grid-column:span 2}
+  .dw-c3{grid-column:span 3}       /* clampa pra largura total em telas estreitas */
+  .dw-r2{grid-row:span 2}
   .dw-card{background:#fff;border:1px solid #eceef1;border-radius:22px;padding:20px;
            box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -16px rgba(16,24,40,.18);
-           position:relative;display:flex;flex-direction:column;min-height:150px}
-  .dw-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+           position:relative;display:flex;flex-direction:column;overflow:hidden}
+  .dw-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-shrink:0}
   .dw-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
           color:#fff;font-size:15px;flex-shrink:0;box-shadow:0 2px 6px -1px rgba(16,24,40,.25)}
   .dw-title{font-family:'Cinzel',serif;font-size:15px;color:#1f2733;font-weight:600;letter-spacing:.2px}
   .dw-sub{font-size:11px;color:#9aa4b2;margin-left:auto}
-  .dw-body{flex:1;min-height:0}
-  .dw-x{position:absolute;top:-9px;left:-9px;width:24px;height:24px;border-radius:50%;
-        background:#ff453a;color:#fff;border:2px solid #fff;display:none;align-items:center;justify-content:center;
-        font-size:13px;line-height:1;cursor:pointer;z-index:5;box-shadow:0 2px 5px rgba(0,0,0,.2)}
-  .dw-editing .dw-x{display:flex}
-  .dw-editing .dw-card{animation:dwjiggle .35s infinite;cursor:grab}
-  .dw-editing .dw-card:nth-child(even){animation-delay:.12s}
-  @keyframes dwjiggle{0%{transform:rotate(-.5deg)}50%{transform:rotate(.5deg)}100%{transform:rotate(-.5deg)}}
-  .dw-ghost{opacity:.4}
+  .dw-body{flex:1;min-height:0;overflow:auto}
+  /* botões de edição no card */
+  .dw-x,.dw-gear{position:absolute;width:24px;height:24px;border-radius:50%;border:2px solid #fff;
+        display:none;align-items:center;justify-content:center;font-size:12px;line-height:1;cursor:pointer;z-index:5;
+        box-shadow:0 2px 5px rgba(0,0,0,.2)}
+  .dw-x{top:-9px;left:-9px;background:#ff453a;color:#fff}
+  .dw-gear{top:-9px;right:-9px;background:#1f2733;color:#fff}
+  .dw-editing .dw-x,.dw-editing .dw-gear{display:flex}
+  .dw-editing .dw-card{cursor:grab}
+  .dw-editing .dw-card:not(.dw-chosen){animation:dwjiggle .35s infinite}
+  .dw-editing .dw-card:nth-child(even):not(.dw-chosen){animation-delay:.12s}
+  @keyframes dwjiggle{0%{transform:rotate(-.4deg)}50%{transform:rotate(.4deg)}100%{transform:rotate(-.4deg)}}
+  /* arraste: fantasma pontilhado no destino + matriz da grade em evidência */
+  .dw-ghost{opacity:1!important;background:#fff8e1!important;border:2px dashed #caa300!important;box-shadow:none!important}
+  .dw-ghost>*{visibility:hidden}
+  .dw-chosen{cursor:grabbing!important;animation:none!important}
+  .dw-dragging .dw-card:not(.dw-ghost){outline:1.5px dashed #d2d7de;outline-offset:4px}
+  .dw-dragging .dw-grid{background:
+     linear-gradient(90deg,rgba(202,163,0,.06) 1px,transparent 1px) 0 0/calc((100% + 18px)/3) 100%,
+     rgba(0,0,0,0)}
+  /* conteúdo compartilhado dos widgets */
   .dw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f3f4f6;font-size:13px}
   .dw-row:last-child{border-bottom:0}
   .dw-link{color:#39424e;text-decoration:none}
@@ -53,35 +67,70 @@
   .dw-cal{width:100%;border-collapse:collapse;font-size:12px}
   .dw-cal th{color:#9aa4b2;font-weight:600;padding:3px 0;text-align:center}
   .dw-cal td{text-align:center;padding:2px 0}
-  .dw-cal .d{width:26px;height:26px;line-height:26px;border-radius:50%;display:inline-block;color:#39424e}
+  .dw-cal a.d{width:26px;height:26px;line-height:26px;border-radius:50%;display:inline-block;color:#39424e;text-decoration:none}
+  .dw-cal a.d:hover{background:#f3f4f6}
   .dw-cal .ev{background:#eaf2ff;color:#0a6bff;font-weight:700}
   .dw-cal .now{background:#caa300;color:#1f2733;font-weight:700}
   .dw-clock{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:4px}
   .dw-clock .t{font-family:'Cinzel',serif;font-size:34px;color:#1f2733;letter-spacing:1px}
   .dw-clock .dt{font-size:12px;color:#9aa4b2;text-transform:capitalize}
   .dw-shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .dw-sc{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none}
+  .dw-sc-wrap{position:relative;display:flex}
+  .dw-sc{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;flex:1}
   .dw-sc .dw-ic{width:42px;height:42px;font-size:17px;border-radius:13px}
   .dw-sc span{font-size:10px;color:#6b7482;text-align:center;line-height:1.1}
+  .dw-sc-del{position:absolute;top:-8px;right:4px;display:none}
+  .dw-sc-del button{width:20px;height:20px;border-radius:50%;background:#ff453a;color:#fff;border:2px solid #fff;font-size:10px;line-height:1;cursor:pointer}
+  .dw-editing .dw-sc-del{display:block}
+  .dw-editing .dw-sc{cursor:grab}
+  .dw-sc-edit{display:none;margin-top:14px}
+  .dw-editing .dw-sc-edit{display:block}
+  .dw-sc-add summary{list-style:none;cursor:pointer;color:#caa300;font-size:13px;font-weight:600}
+  .dw-sc-form{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .dw-sc-input{border:1px solid #e7e9ee;border-radius:10px;padding:7px 10px;font-size:13px}
+  .dw-sc-btn{background:#caa300;color:#1f2733;font-weight:700;font-size:12px;padding:6px 12px;border-radius:999px;border:0;cursor:pointer}
   .dw-avatars{display:flex;flex-wrap:wrap;gap:8px}
-  .dw-av{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
-  .dw-av-ph{width:38px;height:38px;border-radius:50%;background:#e7e9ee;display:flex;align-items:center;justify-content:center;color:#9aa4b2;font-size:14px}
+  .dw-av,.dw-av-ph{width:38px;height:38px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .dw-av{object-fit:cover}
+  .dw-av-ph{background:#e7e9ee;display:flex;align-items:center;justify-content:center;color:#9aa4b2;font-size:14px}
+  a.dw-av,a.dw-av-ph{display:inline-flex}
   .dw-weather{display:flex;align-items:center;gap:14px;flex:1}
   .dw-weather .temp{font-size:30px;font-weight:700;color:#1f2733}
   .dw-weather i{font-size:30px;color:#f0a020}
+  /* ---- Editor de widget / atalho (popover) ---- */
+  .dw-pop{position:fixed;z-index:60;width:300px;max-height:80vh;overflow:auto;background:#fff;border:1px solid #e7e9ee;
+          border-radius:18px;box-shadow:0 20px 50px -18px rgba(16,24,40,.4);padding:16px;display:none}
+  .dw-pop.open{display:block}
+  .dw-pop h4{font-family:'Cinzel',serif;font-size:13px;color:#1f2733;margin-bottom:10px}
+  .dw-pop .sec{margin-bottom:14px}
+  .dw-pop .sh{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#9aa4b2;margin-bottom:7px}
+  .dw-seg{display:flex;gap:6px}
+  .dw-seg button{flex:1;border:1px solid #e3e6ea;background:#fff;border-radius:10px;padding:7px 0;font-size:13px;cursor:pointer;color:#39424e}
+  .dw-seg button.on{background:#caa300;border-color:#caa300;color:#1f2733;font-weight:700}
+  .dw-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  .dw-sw{width:100%;aspect-ratio:1;border-radius:9px;border:2px solid transparent;cursor:pointer}
+  .dw-sw.on{border-color:#1f2733}
+  .dw-iconlist{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:150px;overflow:auto;padding-right:2px}
+  .dw-picon{aspect-ratio:1;border:1px solid #eceef1;border-radius:9px;background:#fff;color:#6b7482;cursor:pointer;font-size:14px}
+  .dw-picon.on{border-color:#caa300;color:#caa300;background:#fff8e1}
+  .dw-pop .fld{width:100%;border:1px solid #e7e9ee;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:4px}
+  .dw-pop .done{width:100%;background:#caa300;color:#1f2733;font-weight:700;border:0;border-radius:999px;padding:9px;cursor:pointer;font-size:13px}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="flex items-center justify-between mb-5 gap-3 flex-wrap">
-  <p class="text-sm text-gray-400">Organize seu painel do seu jeito — arraste, adicione ou remova widgets.</p>
+  <p class="text-sm text-gray-400">Organize seu painel do seu jeito — arraste, redimensione, personalize cores e ícones.</p>
   <button type="button" id="dwEdit" class="dw-editbtn"><i class="fa-solid fa-sliders"></i><span id="dwEditLabel">Editar painel</span></button>
 </div>
 
 <div class="dw-grid" id="dwGrid">
   {% for w in enabled %}
-  <div class="dw-card {% if w.size == 'lg' %}dw-lg{% endif %}" data-key="{{ w.key }}">
+  <div class="dw-card dw-c{{ w.cols }}{% if w.rows == 2 %} dw-r2{% endif %}"
+       data-key="{{ w.key }}" data-cols="{{ w.cols }}" data-rows="{{ w.rows }}"
+       data-color="{{ w.color }}" data-icon="{{ w.icon }}">
     <button type="button" class="dw-x" title="Remover" data-remove="{{ w.key }}">✕</button>
+    <button type="button" class="dw-gear" title="Personalizar" data-gear="{{ w.key }}"><i class="fa-solid fa-gear"></i></button>
     <div class="dw-head">
       <span class="dw-ic" style="background:{{ w.color }}"><i class="{{ w.icon }}"></i></span>
       <span class="dw-title">{{ w.title }}</span>
@@ -106,72 +155,180 @@
   <p class="dw-muted">Todos os widgets disponíveis já estão no seu painel. 🎉</p>
   {% endif %}
 </div>
+
+{# -------- Editor (popover) de widget: tamanho + cor + ícone -------- #}
+<div class="dw-pop" id="dwEditor">
+  <h4 id="dwEdTitle">Personalizar</h4>
+  <div class="sec" id="dwEdSize">
+    <p class="sh">Largura</p>
+    <div class="dw-seg" data-seg="cols"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button></div>
+    <p class="sh" style="margin-top:10px">Altura</p>
+    <div class="dw-seg" data-seg="rows"><button data-v="1">1</button><button data-v="2">2</button></div>
+  </div>
+  <div class="sec">
+    <p class="sh">Cor do ícone</p>
+    <div class="dw-swatches">{% for c in widget_colors %}<button type="button" class="dw-sw" style="background:{{ c }}" data-color="{{ c }}"></button>{% endfor %}</div>
+  </div>
+  <div class="sec">
+    <p class="sh">Ícone</p>
+    <div class="dw-iconlist">{% for ic in widget_icons %}<button type="button" class="dw-picon" data-icon="{{ ic }}"><i class="{{ ic }}"></i></button>{% endfor %}</div>
+  </div>
+  <button type="button" class="done" id="dwEdDone">Concluir</button>
+</div>
+
+{# form oculto p/ salvar edição de atalho (cor/ícone/rótulo) #}
+<form id="scSaveForm" method="post" style="display:none">{% csrf_token %}
+  <input type="hidden" name="label" id="scfLabel"><input type="hidden" name="color" id="scfColor"><input type="hidden" name="icon" id="scfIcon">
+</form>
 {% endblock %}
 
 {% block extra_js %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function(){
-  var grid = document.getElementById('dwGrid');
-  var SAVE = "{% url 'intranet:dashboard_layout_save' %}";
+  var grid=document.getElementById('dwGrid');
+  var LAYOUT="{% url 'intranet:dashboard_layout_save' %}";
+  var WIDGET="{% url 'intranet:dashboard_widget_save' %}";
+  var REORDER="{% url 'intranet:shortcut_reorder' %}";
   function csrf(){var m=document.cookie.match(/csrftoken=([^;]+)/);return m?m[1]:'';}
   function order(){return Array.prototype.map.call(grid.querySelectorAll('.dw-card'),function(c){return c.dataset.key;});}
-  function save(ord){
-    return fetch(SAVE,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},
-      body:JSON.stringify({order:ord||order()})});
-  }
+  function saveLayout(ord){return fetch(LAYOUT,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({order:ord||order()})});}
+  function saveWidget(key,patch){return fetch(WIDGET,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(Object.assign({key:key},patch))});}
+
+  // ---- Modo edição ----
   var editing=false, btn=document.getElementById('dwEdit'), lbl=document.getElementById('dwEditLabel');
   btn.addEventListener('click',function(){
-    editing=!editing;
-    document.body.classList.toggle('dw-editing',editing);
+    editing=!editing; document.body.classList.toggle('dw-editing',editing);
     lbl.textContent=editing?'Concluir':'Editar painel';
+    if(!editing) closeEditor();
   });
+
+  // ---- Arraste com matriz + fantasma pontilhado ----
   if(window.Sortable){
-    Sortable.create(grid,{animation:160,ghostClass:'dw-ghost',onEnd:function(){save();}});
+    Sortable.create(grid,{animation:160,ghostClass:'dw-ghost',chosenClass:'dw-chosen',handle:'.dw-card',
+      onStart:function(){document.body.classList.add('dw-dragging');},
+      onEnd:function(){document.body.classList.remove('dw-dragging');saveLayout();}});
   }
+
+  // ---- Remover / adicionar widget ----
   grid.addEventListener('click',function(e){
     var b=e.target.closest('[data-remove]'); if(!b)return;
-    e.stopPropagation();
-    var card=b.closest('.dw-card'); card.parentNode.removeChild(card);
-    save();
+    e.stopPropagation(); var card=b.closest('.dw-card'); card.parentNode.removeChild(card); saveLayout();
   });
   document.querySelectorAll('[data-add]').forEach(function(b){
+    b.addEventListener('click',function(){var ord=order();ord.push(b.dataset.add);saveLayout(ord).then(function(){location.reload();});});
+  });
+
+  // ---- Editor (popover) de widget ----
+  var pop=document.getElementById('dwEditor'), edSize=document.getElementById('dwEdSize'),
+      edTitle=document.getElementById('dwEdTitle'), edDone=document.getElementById('dwEdDone');
+  var cur=null; // {mode:'widget'|'shortcut', card|tile, key|pk}
+  function markSeg(seg,val){pop.querySelectorAll('[data-seg="'+seg+'"] button').forEach(function(x){x.classList.toggle('on',x.dataset.v==String(val));});}
+  function markColor(v){pop.querySelectorAll('.dw-sw').forEach(function(x){x.classList.toggle('on',x.dataset.color===v);});}
+  function markIcon(v){pop.querySelectorAll('.dw-picon').forEach(function(x){x.classList.toggle('on',x.dataset.icon===v);});}
+  function place(anchor){
+    var r=anchor.getBoundingClientRect(), w=300;
+    var left=Math.min(Math.max(8,r.left),window.innerWidth-w-8);
+    var top=Math.min(r.bottom+8,window.innerHeight-20); pop.style.left=left+'px'; pop.style.top=Math.max(8,Math.min(r.bottom+8,window.innerHeight-360))+'px';
+  }
+  function openWidget(card,anchor){
+    cur={mode:'widget',card:card,key:card.dataset.key};
+    edTitle.textContent='Personalizar widget'; edSize.style.display='';
+    markSeg('cols',card.dataset.cols); markSeg('rows',card.dataset.rows);
+    markColor(card.dataset.color); markIcon(card.dataset.icon);
+    place(anchor); pop.classList.add('open');
+  }
+  function openShortcut(tile,anchor){
+    cur={mode:'shortcut',tile:tile,pk:tile.dataset.sc};
+    edTitle.textContent='Personalizar atalho'; edSize.style.display='none';
+    var ic=tile.querySelector('.dw-ic'); var color=rgb2hex(ic.style.background);
+    markColor(null); markIcon(tile.querySelector('.dw-ic i').className);
+    place(anchor); pop.classList.add('open');
+  }
+  function closeEditor(){pop.classList.remove('open');cur=null;}
+  edDone.addEventListener('click',closeEditor);
+  document.addEventListener('click',function(e){
+    if(pop.classList.contains('open') && !pop.contains(e.target) && !e.target.closest('[data-gear],[data-scedit]')) closeEditor();
+  });
+  grid.addEventListener('click',function(e){
+    var g=e.target.closest('[data-gear]'); if(g){e.stopPropagation();openWidget(g.closest('.dw-card'),g);return;}
+    var se=e.target.closest('[data-scedit]'); if(se){e.stopPropagation();openShortcut(se.closest('.dw-sc-wrap'),se);return;}
+  },true);
+
+  // segmentos de tamanho (só widget, aplica ao vivo)
+  pop.querySelectorAll('[data-seg] button').forEach(function(b){
     b.addEventListener('click',function(){
-      var ord=order(); ord.push(b.dataset.add);
-      save(ord).then(function(){location.reload();});
+      if(!cur||cur.mode!=='widget')return;
+      var seg=b.parentNode.dataset.seg, v=parseInt(b.dataset.v,10);
+      markSeg(seg,v);
+      var card=cur.card;
+      if(seg==='cols'){card.classList.remove('dw-c1','dw-c2','dw-c3');card.classList.add('dw-c'+v);card.dataset.cols=v;}
+      else{card.classList.toggle('dw-r2',v===2);card.dataset.rows=v;}
+      saveWidget(cur.key,seg==='cols'?{cols:v}:{rows:v});
     });
   });
-  // Relógio ao vivo
+  // cor
+  pop.querySelectorAll('.dw-sw').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(!cur)return; var color=b.dataset.color; markColor(color);
+      if(cur.mode==='widget'){
+        cur.card.querySelector('.dw-ic').style.background=color; cur.card.dataset.color=color;
+        saveWidget(cur.key,{color:color});
+      }else{ submitShortcut({color:color}); }
+    });
+  });
+  // ícone
+  pop.querySelectorAll('.dw-picon').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(!cur)return; var icon=b.dataset.icon; markIcon(icon);
+      if(cur.mode==='widget'){
+        cur.card.querySelector('.dw-ic i').className=icon; cur.card.dataset.icon=icon;
+        saveWidget(cur.key,{icon:icon});
+      }else{ submitShortcut({icon:icon}); }
+    });
+  });
+  function submitShortcut(patch){
+    var f=document.getElementById('scSaveForm');
+    f.action="/intranet/painel/atalho/"+cur.pk+"/salvar/";
+    document.getElementById('scfColor').value=patch.color||cur.tile.querySelector('.dw-ic').getAttribute('data-c')||'';
+    document.getElementById('scfIcon').value=patch.icon||cur.tile.querySelector('.dw-ic i').className;
+    document.getElementById('scfLabel').value='';
+    f.submit();
+  }
+  function rgb2hex(s){return s;}
+
+  // ---- Reordenar atalhos (nested sortable) ----
+  var sc=document.getElementById('dwSc');
+  if(sc && window.Sortable){
+    Sortable.create(sc,{animation:150,draggable:'.dw-sc-wrap',
+      onEnd:function(){
+        var ids=Array.prototype.map.call(sc.querySelectorAll('.dw-sc-wrap'),function(w){return parseInt(w.dataset.sc,10);}).filter(Boolean);
+        fetch(REORDER,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify({order:ids})});
+      }});
+  }
+
+  // ---- Relógio ----
   var clk=document.getElementById('dwClock');
   if(clk){
     var dias=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
     var meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-    function tick(){
-      var n=new Date(), p=function(x){return(x<10?'0':'')+x;};
+    function tick(){var n=new Date(),p=function(x){return(x<10?'0':'')+x;};
       clk.querySelector('.t').textContent=p(n.getHours())+':'+p(n.getMinutes());
-      clk.querySelector('.dt').textContent=dias[n.getDay()]+', '+n.getDate()+' '+meses[n.getMonth()];
-    }
+      clk.querySelector('.dt').textContent=dias[n.getDay()]+', '+n.getDate()+' '+meses[n.getMonth()];}
     tick(); setInterval(tick,1000*20);
   }
-  // Previsão do tempo (Open-Meteo, São Paulo, sem chave)
+  // ---- Previsão do tempo ----
   var wx=document.getElementById('dwWeather');
   if(wx){
     fetch('https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&current=temperature_2m,weather_code&timezone=America%2FSao_Paulo')
-      .then(function(r){return r.json();})
-      .then(function(d){
-        var c=d.current||{}, code=c.weather_code;
-        var ic='fa-cloud-sun', desc='Tempo';
-        if(code===0){ic='fa-sun';desc='Céu limpo';}
-        else if(code<=3){ic='fa-cloud-sun';desc='Parcialmente nublado';}
-        else if(code<=48){ic='fa-smog';desc='Nublado/neblina';}
-        else if(code<=67){ic='fa-cloud-rain';desc='Chuva';}
-        else if(code<=77){ic='fa-snowflake';desc='Neve';}
-        else if(code<=82){ic='fa-cloud-showers-heavy';desc='Pancadas';}
-        else {ic='fa-cloud-bolt';desc='Tempestade';}
-        wx.querySelector('i').className='fa-solid '+ic;
-        wx.querySelector('.temp').textContent=Math.round(c.temperature_2m)+'°';
-        wx.querySelector('.desc').textContent=desc;
-      }).catch(function(){ wx.querySelector('.desc').textContent='Indisponível'; });
+      .then(function(r){return r.json();}).then(function(d){
+        var c=d.current||{},code=c.weather_code,ic='fa-cloud-sun',desc='Tempo';
+        if(code===0){ic='fa-sun';desc='Céu limpo';}else if(code<=3){ic='fa-cloud-sun';desc='Parcialmente nublado';}
+        else if(code<=48){ic='fa-smog';desc='Nublado/neblina';}else if(code<=67){ic='fa-cloud-rain';desc='Chuva';}
+        else if(code<=77){ic='fa-snowflake';desc='Neve';}else if(code<=82){ic='fa-cloud-showers-heavy';desc='Pancadas';}
+        else{ic='fa-cloud-bolt';desc='Tempestade';}
+        wx.querySelector('i').className='fa-solid '+ic; wx.querySelector('.temp').textContent=Math.round(c.temperature_2m)+'°'; wx.querySelector('.desc').textContent=desc;
+      }).catch(function(){wx.querySelector('.desc').textContent='Indisponível';});
   }
 })();
 </script>

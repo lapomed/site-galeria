@@ -8,9 +8,14 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("", views.dashboard, name="dashboard"),
     path("painel/layout/", views.dashboard_layout_save, name="dashboard_layout_save"),
+    path("painel/widget/", views.dashboard_widget_save, name="dashboard_widget_save"),
     path("painel/nota/", views.quicknote_save, name="quicknote_save"),
     path("painel/link/", views.userlink_add, name="userlink_add"),
     path("painel/link/<int:pk>/excluir/", views.userlink_delete, name="userlink_delete"),
+    path("painel/atalho/", views.shortcut_add, name="shortcut_add"),
+    path("painel/atalho/ordem/", views.shortcut_reorder, name="shortcut_reorder"),
+    path("painel/atalho/<int:pk>/salvar/", views.shortcut_save, name="shortcut_save"),
+    path("painel/atalho/<int:pk>/excluir/", views.shortcut_delete, name="shortcut_delete"),
 
     # Mural coletivo do painel
     path("mural/novo/", views.mural_post, name="mural_post"),
