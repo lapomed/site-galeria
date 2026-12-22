@@ -1,0 +1,6 @@
+{% for e in upcoming_events %}
+<div class="dw-row">
+  <a href="{% url 'intranet:event_edit' e.pk %}" class="dw-link" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="fa-regular fa-calendar" style="color:#caa300;margin-right:7px"></i>{{ e.title }}</a>
+  <span class="dw-pill">{{ e.start_at|date:'d/m H:i' }}</span>
+</div>
+{% empty %}<p class="dw-muted">Nenhum evento próximo.</p>{% endfor %}

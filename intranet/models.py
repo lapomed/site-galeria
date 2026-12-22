@@ -428,3 +428,19 @@ class ContentCardConfig(models.Model):
 
     def __str__(self):
         return self.label or self.slug
+
+
+class DashboardLayout(models.Model):
+    """Layout do painel estilo Apple por usuário: ordem dos widgets habilitados."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, related_name="dashboard_layout", on_delete=models.CASCADE,
+    )
+    order = models.JSONField(default=list, verbose_name="Ordem dos widgets")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Layout do painel"
+        verbose_name_plural = "Layouts do painel"
+
+    def __str__(self):
+        return f"Painel de {self.user}"

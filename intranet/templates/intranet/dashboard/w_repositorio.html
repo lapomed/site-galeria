@@ -1,0 +1,4 @@
+<a href="{% url 'repositorio:index' %}" class="dw-link" style="display:block;margin-bottom:10px"><span class="dw-big">{{ repo_count }}</span> <span class="dw-muted">arquivos · abrir →</span></a>
+{% for f in repo_recent %}
+<div class="dw-row"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#39424e"><i class="fa-regular fa-file" style="color:#9aa4b2;margin-right:7px"></i>{{ f.name }}</span><span class="dw-pill">{{ f.created_at|date:'d/m' }}</span></div>
+{% empty %}<p class="dw-muted">Nenhum arquivo ainda.</p>{% endfor %}

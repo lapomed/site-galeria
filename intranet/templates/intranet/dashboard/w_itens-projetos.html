@@ -1,0 +1,6 @@
+{% for it in project_items %}
+<div class="dw-row">
+  <a href="{% url 'intranet:item_edit' it.pk %}" class="dw-link" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ it.name }}</a>
+  {% if it.board %}<span class="dw-pill">{{ it.board.name }}</span>{% endif %}
+</div>
+{% empty %}<p class="dw-muted">Nenhum item em aberto.</p>{% endfor %}

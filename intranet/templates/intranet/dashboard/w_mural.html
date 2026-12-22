@@ -1,0 +1,23 @@
+<form method="post" action="{% url 'intranet:mural_post' %}" style="margin-bottom:14px">
+  {% csrf_token %}
+  <textarea name="body" rows="2" required
+    class="w-full border border-gray-300 rounded-lg p-3 text-sm text-gray-800 focus:border-lapomed-gold focus:outline-none"
+    placeholder="Deixe um recado para a equipe…"></textarea>
+  <div style="text-align:right;margin-top:8px">
+    <button type="submit" class="text-[13px] font-bold text-gray-900 bg-lapomed-gold hover:brightness-95 rounded-full px-6 py-2 transition">Publicar recado</button>
+  </div>
+</form>
+<div style="max-height:260px;overflow-y:auto">
+  {% for post in mural_posts %}
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;background:#f7f8fa;border:1px solid #f0f1f4;border-radius:12px;padding:10px 12px;margin-bottom:8px">
+    <div style="min-width:0">
+      <p style="font-size:13px;color:#39424e;white-space:pre-line;word-break:break-word">{{ post.body }}</p>
+      <p class="dw-muted" style="margin-top:4px">{{ post.author.get_full_name|default:post.author.username|default:"—" }} · há {{ post.created_at|timesince }}</p>
+    </div>
+    {% if perms.is_manager or post.author_id == request.user.pk %}
+    <form method="post" action="{% url 'intranet:mural_delete' post.pk %}" onsubmit="return confirm('Remover este recado?');">
+      {% csrf_token %}<button type="submit" title="Remover" style="color:#c7ccd3;font-size:13px">✕</button>
+    </form>{% endif %}
+  </div>
+  {% empty %}<p class="dw-muted">Nenhum recado ainda. Seja o primeiro. 🙂</p>{% endfor %}
+</div>

@@ -1,0 +1,9 @@
+<p class="dw-muted" style="text-transform:capitalize;margin-bottom:8px">{{ cal_month_label }}</p>
+<table class="dw-cal">
+  <thead><tr>{% for d in cal_weekday_labels %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for week in cal_weeks %}<tr>{% for day in week %}
+      <td>{% if day %}<span class="d{% if day == cal_today_day %} now{% elif day in cal_event_days %} ev{% endif %}">{{ day }}</span>{% endif %}</td>
+    {% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>

@@ -1,3 +1,4 @@
+import calendar as _calmod
 import json
 from datetime import datetime, time, date as date_cls, timedelta
 
@@ -26,9 +27,10 @@ from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledMo
 from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
-    MuralPost, ContentCardConfig,
+    MuralPost, ContentCardConfig, DashboardLayout,
 )
 from . import content_cards as cc
+from . import dashboard_widgets as dw
 from .columns import normalize_cell, CellError
 from .permissions import (
     intranet_required, manager_required, menu_required, is_manager,
@@ -117,6 +119,33 @@ def _done_item_q():
     return q
 
 
+def _dashboard_known_keys(user):
+    """Chaves de widget que ESTE usuário pode ver (core + conteúdo permitido)."""
+    content_slugs = [s for s in CONTENT_REGISTRY if can_edit_content(user, s)]
+    content_keys = [f"content:{s}" for s in content_slugs]
+    all_keys = list(dw.CORE_WIDGETS.keys()) + content_keys
+    return all_keys, set(all_keys)
+
+
+def _month_calendar(now):
+    """Grade do mês atual + dias que têm evento, para o widget Calendário."""
+    today = now.date()
+    weeks = _calmod.Calendar(firstweekday=6).monthdayscalendar(today.year, today.month)
+    event_days = sorted({
+        e.start_at.day for e in
+        Event.objects.filter(start_at__year=today.year, start_at__month=today.month)
+    })
+    meses = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho",
+             "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+    return {
+        "cal_weeks": weeks,
+        "cal_event_days": event_days,
+        "cal_today_day": today.day,
+        "cal_month_label": f"{meses[today.month - 1]} de {today.year}",
+        "cal_weekday_labels": ["D", "S", "T", "Q", "Q", "S", "S"],
+    }
+
+
 @intranet_required
 def dashboard(request):
     now = timezone.now()
@@ -136,11 +165,74 @@ def dashboard(request):
         "eventos": Event.objects.count(),
     }
     mural_posts = MuralPost.objects.select_related("author")[:50]
-    return render(request, "intranet/dashboard.html", {
+
+    # --- Dados dos widgets novos -------------------------------------------
+    project_items = open_items.select_related("board").order_by("-created_at")[:8]
+    team_members = TeamMember.objects.filter(active=True).order_by("order")[:12]
+    team_count = TeamMember.objects.filter(active=True).count()
+    try:
+        from repositorio.models import RepoFile
+        repo_recent = list(RepoFile.objects.filter(status="ready").order_by("-created_at")[:4])
+        repo_count = RepoFile.objects.filter(status="ready").count()
+    except Exception:
+        repo_recent, repo_count = [], 0
+
+    # --- Montagem dos widgets (ordem por usuário) --------------------------
+    configs = {c.slug: c for c in ContentCardConfig.objects.all()}
+    all_keys, known = _dashboard_known_keys(request.user)
+    layout = DashboardLayout.objects.filter(user=request.user).first()
+    order = dw.sanitize_order(layout.order if layout else dw.DEFAULT_ORDER, known)
+    available_keys = [k for k in all_keys if k not in order]
+
+    def descriptor(key):
+        if key.startswith("content:"):
+            slug = key.split(":", 1)[1]
+            d = cc.default_for(slug)
+            cfg = configs.get(slug)
+            reg = CONTENT_REGISTRY[slug]
+            return {
+                "key": key, "size": "sm",
+                "partial": "intranet/dashboard/w_content.html",
+                "title": (cfg.label if cfg and cfg.label else reg["label"]),
+                "icon": (cfg.icon if cfg and cfg.icon else d["icon"]),
+                "color": (cfg.color if cfg and cfg.color else d["color"]),
+                "count": reg["model"].objects.count(),
+                "url": reverse("intranet:content_list", args=[slug]),
+            }
+        meta = dw.CORE_WIDGETS[key]
+        return {
+            "key": key, "title": meta["title"], "icon": meta["icon"],
+            "size": meta["size"], "color": "#0A84FF",
+            "partial": f"intranet/dashboard/w_{key}.html",
+        }
+
+    enabled = [descriptor(k) for k in order]
+    available = [descriptor(k) for k in available_keys]
+
+    ctx = {
         "my_tasks": my_tasks, "upcoming_deadlines": upcoming_deadlines,
         "upcoming_events": upcoming_events, "counts": counts,
         "mural_posts": mural_posts, "nav": "dashboard",
-    })
+        "project_items": project_items, "team_members": team_members,
+        "team_count": team_count, "repo_recent": repo_recent, "repo_count": repo_count,
+        "enabled": enabled, "available": available,
+    }
+    ctx.update(_month_calendar(now))
+    return render(request, "intranet/dashboard.html", ctx)
+
+
+@intranet_required
+@require_POST
+def dashboard_layout_save(request):
+    """Salva a ordem/seleção de widgets do painel do usuário (JSON {order:[...]})."""
+    try:
+        data = json.loads(request.body or b"{}")
+    except (ValueError, TypeError):
+        data = {}
+    _all, known = _dashboard_known_keys(request.user)
+    clean = dw.sanitize_order(data.get("order") or [], known)
+    DashboardLayout.objects.update_or_create(user=request.user, defaults={"order": clean})
+    return JsonResponse({"ok": True, "order": clean})
 
 
 @intranet_required

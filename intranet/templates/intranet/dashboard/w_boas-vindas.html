@@ -1,0 +1,7 @@
+<div style="display:flex;align-items:center;gap:14px;flex:1">
+  <div class="dw-av-ph" style="width:54px;height:54px;font-size:22px"><i class="fa-solid fa-user-astronaut"></i></div>
+  <div style="min-width:0">
+    <p style="font-family:'Cinzel',serif;font-size:20px;color:#1f2733;line-height:1.1">{{ request.user.get_full_name|default:request.user.username }}</p>
+    <p class="dw-muted" style="margin-top:3px">Bem-vindo(a) à intranet do LAPOMED</p>
+  </div>
+</div>

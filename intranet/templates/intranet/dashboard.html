@@ -1,107 +1,178 @@
 {% extends 'intranet/base_intranet.html' %}
 {% block title %}Painel | Intranet LAPOMED{% endblock %}
 {% block page_title %}Painel{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+  .dw-grid{display:grid;grid-template-columns:1fr;gap:18px}
+  @media(min-width:700px){.dw-grid{grid-template-columns:repeat(2,1fr)}}
+  @media(min-width:1050px){.dw-grid{grid-template-columns:repeat(3,1fr)}}
+  .dw-lg{grid-column:1/-1}
+  @media(min-width:1050px){.dw-lg{grid-column:span 2}}
+  .dw-card{background:#fff;border:1px solid #eceef1;border-radius:22px;padding:20px;
+           box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -16px rgba(16,24,40,.18);
+           position:relative;display:flex;flex-direction:column;min-height:150px}
+  .dw-head{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .dw-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+          color:#fff;font-size:15px;flex-shrink:0;box-shadow:0 2px 6px -1px rgba(16,24,40,.25)}
+  .dw-title{font-family:'Cinzel',serif;font-size:15px;color:#1f2733;font-weight:600;letter-spacing:.2px}
+  .dw-sub{font-size:11px;color:#9aa4b2;margin-left:auto}
+  .dw-body{flex:1;min-height:0}
+  .dw-x{position:absolute;top:-9px;left:-9px;width:24px;height:24px;border-radius:50%;
+        background:#ff453a;color:#fff;border:2px solid #fff;display:none;align-items:center;justify-content:center;
+        font-size:13px;line-height:1;cursor:pointer;z-index:5;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+  .dw-editing .dw-x{display:flex}
+  .dw-editing .dw-card{animation:dwjiggle .35s infinite;cursor:grab}
+  .dw-editing .dw-card:nth-child(even){animation-delay:.12s}
+  @keyframes dwjiggle{0%{transform:rotate(-.5deg)}50%{transform:rotate(.5deg)}100%{transform:rotate(-.5deg)}}
+  .dw-ghost{opacity:.4}
+  .dw-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #f3f4f6;font-size:13px}
+  .dw-row:last-child{border-bottom:0}
+  .dw-link{color:#39424e;text-decoration:none}
+  .dw-link:hover{color:#caa300}
+  .dw-muted{color:#9aa4b2;font-size:13px}
+  .dw-pill{font-size:11px;color:#6b7482;background:#f3f4f6;border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .dw-big{font-size:34px;font-weight:700;color:#1f2733;line-height:1}
+  .dw-panorama{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .dw-stat .n{font-size:26px;font-weight:700;color:#1f2733;line-height:1}
+  .dw-stat .l{font-size:10px;text-transform:uppercase;letter-spacing:.12em;color:#9aa4b2;margin-top:3px}
+  .dw-tray{display:none;margin-top:22px;background:#f7f8fa;border:1px dashed #d6dae0;border-radius:20px;padding:18px}
+  .dw-editing .dw-tray{display:block}
+  .dw-tray h3{font-family:'Cinzel',serif;font-size:13px;color:#6b7482;text-transform:uppercase;letter-spacing:.14em;margin-bottom:12px}
+  .dw-tray-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .dw-add{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e7e9ee;border-radius:14px;padding:10px 12px;cursor:pointer;text-align:left;width:100%}
+  .dw-add:hover{border-color:#caa300}
+  .dw-add .dw-ic{width:30px;height:30px;font-size:13px}
+  .dw-add span.lbl{font-size:13px;color:#39424e;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dw-add .plus{color:#caa300;font-weight:700}
+  .dw-editbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid #e3e6ea;background:#fff;border-radius:999px;
+              padding:8px 16px;font-size:13px;color:#39424e;cursor:pointer}
+  .dw-editbtn:hover{border-color:#caa300}
+  .dw-editing .dw-editbtn{background:#caa300;color:#1f2733;border-color:#caa300;font-weight:600}
+  .dw-cal{width:100%;border-collapse:collapse;font-size:12px}
+  .dw-cal th{color:#9aa4b2;font-weight:600;padding:3px 0;text-align:center}
+  .dw-cal td{text-align:center;padding:2px 0}
+  .dw-cal .d{width:26px;height:26px;line-height:26px;border-radius:50%;display:inline-block;color:#39424e}
+  .dw-cal .ev{background:#eaf2ff;color:#0a6bff;font-weight:700}
+  .dw-cal .now{background:#caa300;color:#1f2733;font-weight:700}
+  .dw-clock{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:4px}
+  .dw-clock .t{font-family:'Cinzel',serif;font-size:34px;color:#1f2733;letter-spacing:1px}
+  .dw-clock .dt{font-size:12px;color:#9aa4b2;text-transform:capitalize}
+  .dw-shortcuts{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .dw-sc{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none}
+  .dw-sc .dw-ic{width:42px;height:42px;font-size:17px;border-radius:13px}
+  .dw-sc span{font-size:10px;color:#6b7482;text-align:center;line-height:1.1}
+  .dw-avatars{display:flex;flex-wrap:wrap;gap:8px}
+  .dw-av{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .dw-av-ph{width:38px;height:38px;border-radius:50%;background:#e7e9ee;display:flex;align-items:center;justify-content:center;color:#9aa4b2;font-size:14px}
+  .dw-weather{display:flex;align-items:center;gap:14px;flex:1}
+  .dw-weather .temp{font-size:30px;font-weight:700;color:#1f2733}
+  .dw-weather i{font-size:30px;color:#f0a020}
+</style>
+{% endblock %}
+
 {% block content %}
+<div class="flex items-center justify-between mb-5 gap-3 flex-wrap">
+  <p class="text-sm text-gray-400">Organize seu painel do seu jeito — arraste, adicione ou remova widgets.</p>
+  <button type="button" id="dwEdit" class="dw-editbtn"><i class="fa-solid fa-sliders"></i><span id="dwEditLabel">Editar painel</span></button>
+</div>
 
-<!-- ===== Mural coletivo da equipe ===== -->
-<section class="bg-white rounded-xl border border-gray-200 p-6 mb-8">
-  <div class="flex items-center justify-between mb-4">
-    <h2 class="font-serif text-lg text-gray-900">📌 Mural da equipe</h2>
-    <span class="text-xs text-gray-400">Recados visíveis para toda a equipe</span>
+<div class="dw-grid" id="dwGrid">
+  {% for w in enabled %}
+  <div class="dw-card {% if w.size == 'lg' %}dw-lg{% endif %}" data-key="{{ w.key }}">
+    <button type="button" class="dw-x" title="Remover" data-remove="{{ w.key }}">✕</button>
+    <div class="dw-head">
+      <span class="dw-ic" style="background:{{ w.color }}"><i class="{{ w.icon }}"></i></span>
+      <span class="dw-title">{{ w.title }}</span>
+    </div>
+    <div class="dw-body">{% include w.partial with w=w %}</div>
   </div>
+  {% endfor %}
+</div>
 
-  <form method="post" action="{% url 'intranet:mural_post' %}" class="mb-5">
-    {% csrf_token %}
-    <textarea name="body" rows="2" required
-      class="w-full border border-gray-300 rounded-lg p-3 text-sm text-gray-800 focus:border-lapomed-gold focus:outline-none"
-      placeholder="Deixe um recado para a equipe… (ex.: pessoal, não esqueçam da reunião de quinta)"></textarea>
-    <div class="mt-2 text-right">
-      <button type="submit"
-        class="text-[13px] font-bold text-gray-900 bg-lapomed-gold hover:brightness-95 rounded-full px-6 py-2 transition">
-        Publicar recado
-      </button>
-    </div>
-  </form>
-
-  <div class="space-y-3" style="max-height: 300px; overflow-y: auto;">
-    {% for post in mural_posts %}
-    <div class="flex items-start justify-between gap-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
-      <div class="min-w-0">
-        <p class="text-sm text-gray-800 whitespace-pre-line break-words">{{ post.body }}</p>
-        <p class="text-xs text-gray-400 mt-1">
-          {{ post.author.get_full_name|default:post.author.username|default:"—" }}
-          · há {{ post.created_at|timesince }}
-        </p>
-      </div>
-      {% if perms.is_manager or post.author_id == request.user.pk %}
-      <form method="post" action="{% url 'intranet:mural_delete' post.pk %}"
-            onsubmit="return confirm('Remover este recado?');" class="flex-shrink-0">
-        {% csrf_token %}
-        <button type="submit" title="Remover"
-          class="text-gray-300 hover:text-red-500 transition text-sm leading-none">✕</button>
-      </form>
-      {% endif %}
-    </div>
-    {% empty %}
-    <p class="text-sm text-gray-400">Nenhum recado ainda. Seja o primeiro a deixar um aviso. 🙂</p>
+<div class="dw-tray" id="dwTray">
+  <h3>Adicionar widget</h3>
+  {% if available %}
+  <div class="dw-tray-grid">
+    {% for w in available %}
+    <button type="button" class="dw-add" data-add="{{ w.key }}">
+      <span class="dw-ic" style="background:{{ w.color }}"><i class="{{ w.icon }}"></i></span>
+      <span class="lbl">{{ w.title }}</span><span class="plus">＋</span>
+    </button>
     {% endfor %}
   </div>
-</section>
-
-<!-- ===== Cards (clicáveis) ===== -->
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-  {% if perms.tarefas %}
-  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.abertos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Itens abertos</p></a>
-  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.concluidos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Concluídos</p></a>
-  <a href="{% url 'intranet:boards_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-gray-900">{{ counts.quadros }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Gestão de Projetos</p></a>
   {% else %}
-  <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.abertos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Itens abertos</p></div>
-  <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.concluidos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Concluídos</p></div>
-  <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-gray-900">{{ counts.quadros }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Gestão de Projetos</p></div>
-  {% endif %}
-  {% if perms.eventos %}
-  <a href="{% url 'intranet:events_list' %}" class="block bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow transition"><p class="text-3xl font-bold text-lapomed-gold">{{ counts.eventos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Eventos</p></a>
-  {% else %}
-  <div class="bg-white rounded-xl border border-gray-200 p-5"><p class="text-3xl font-bold text-lapomed-gold">{{ counts.eventos }}</p><p class="text-xs uppercase tracking-widest text-gray-500 mt-1">Eventos</p></div>
+  <p class="dw-muted">Todos os widgets disponíveis já estão no seu painel. 🎉</p>
   {% endif %}
 </div>
+{% endblock %}
 
-<!-- ===== Blocos pessoais (perfil de cada usuário) ===== -->
-<div class="grid lg:grid-cols-3 gap-6">
-  <section class="bg-white rounded-xl border border-gray-200 p-6">
-    <h2 class="font-serif text-lg text-gray-900 mb-4">Minhas tarefas</h2>
-    <ul class="space-y-2">
-      {% for t in my_tasks %}
-        <li class="flex items-center justify-between text-sm">
-          <a href="{% url 'intranet:item_edit' t.pk %}" class="text-gray-700 hover:text-lapomed-gold truncate">{{ t.name }}</a>
-          {% if t.due_date %}<span class="text-xs text-gray-400 ml-2 flex-shrink-0">{{ t.due_date|date:'d/m' }}</span>{% endif %}
-        </li>
-      {% empty %}<li class="text-sm text-gray-400">Nenhuma tarefa atribuída a você.</li>{% endfor %}
-    </ul>
-  </section>
-
-  <section class="bg-white rounded-xl border border-gray-200 p-6">
-    <h2 class="font-serif text-lg text-gray-900 mb-4">Próximos prazos</h2>
-    <ul class="space-y-2">
-      {% for t in upcoming_deadlines %}
-        <li class="flex items-center justify-between text-sm">
-          <a href="{% url 'intranet:item_edit' t.pk %}" class="text-gray-700 hover:text-lapomed-gold truncate">{{ t.name }}</a>
-          <span class="text-xs text-gray-500 ml-2 flex-shrink-0">{{ t.due_date|date:'d/m/Y' }}</span>
-        </li>
-      {% empty %}<li class="text-sm text-gray-400">Sem prazos próximos.</li>{% endfor %}
-    </ul>
-  </section>
-
-  <section class="bg-white rounded-xl border border-gray-200 p-6">
-    <h2 class="font-serif text-lg text-gray-900 mb-4">Próximos eventos</h2>
-    <ul class="space-y-2">
-      {% for e in upcoming_events %}
-        <li class="flex items-center justify-between text-sm">
-          <a href="{% url 'intranet:event_edit' e.pk %}" class="text-gray-700 hover:text-lapomed-gold truncate">{{ e.title }}</a>
-          <span class="text-xs text-gray-500 ml-2 flex-shrink-0">{{ e.start_at|date:'d/m' }}</span>
-        </li>
-      {% empty %}<li class="text-sm text-gray-400">Nenhum evento cadastrado.</li>{% endfor %}
-    </ul>
-  </section>
-</div>
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+(function(){
+  var grid = document.getElementById('dwGrid');
+  var SAVE = "{% url 'intranet:dashboard_layout_save' %}";
+  function csrf(){var m=document.cookie.match(/csrftoken=([^;]+)/);return m?m[1]:'';}
+  function order(){return Array.prototype.map.call(grid.querySelectorAll('.dw-card'),function(c){return c.dataset.key;});}
+  function save(ord){
+    return fetch(SAVE,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},
+      body:JSON.stringify({order:ord||order()})});
+  }
+  var editing=false, btn=document.getElementById('dwEdit'), lbl=document.getElementById('dwEditLabel');
+  btn.addEventListener('click',function(){
+    editing=!editing;
+    document.body.classList.toggle('dw-editing',editing);
+    lbl.textContent=editing?'Concluir':'Editar painel';
+  });
+  if(window.Sortable){
+    Sortable.create(grid,{animation:160,ghostClass:'dw-ghost',onEnd:function(){save();}});
+  }
+  grid.addEventListener('click',function(e){
+    var b=e.target.closest('[data-remove]'); if(!b)return;
+    e.stopPropagation();
+    var card=b.closest('.dw-card'); card.parentNode.removeChild(card);
+    save();
+  });
+  document.querySelectorAll('[data-add]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var ord=order(); ord.push(b.dataset.add);
+      save(ord).then(function(){location.reload();});
+    });
+  });
+  // Relógio ao vivo
+  var clk=document.getElementById('dwClock');
+  if(clk){
+    var dias=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+    var meses=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+    function tick(){
+      var n=new Date(), p=function(x){return(x<10?'0':'')+x;};
+      clk.querySelector('.t').textContent=p(n.getHours())+':'+p(n.getMinutes());
+      clk.querySelector('.dt').textContent=dias[n.getDay()]+', '+n.getDate()+' '+meses[n.getMonth()];
+    }
+    tick(); setInterval(tick,1000*20);
+  }
+  // Previsão do tempo (Open-Meteo, São Paulo, sem chave)
+  var wx=document.getElementById('dwWeather');
+  if(wx){
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=-23.55&longitude=-46.63&current=temperature_2m,weather_code&timezone=America%2FSao_Paulo')
+      .then(function(r){return r.json();})
+      .then(function(d){
+        var c=d.current||{}, code=c.weather_code;
+        var ic='fa-cloud-sun', desc='Tempo';
+        if(code===0){ic='fa-sun';desc='Céu limpo';}
+        else if(code<=3){ic='fa-cloud-sun';desc='Parcialmente nublado';}
+        else if(code<=48){ic='fa-smog';desc='Nublado/neblina';}
+        else if(code<=67){ic='fa-cloud-rain';desc='Chuva';}
+        else if(code<=77){ic='fa-snowflake';desc='Neve';}
+        else if(code<=82){ic='fa-cloud-showers-heavy';desc='Pancadas';}
+        else {ic='fa-cloud-bolt';desc='Tempestade';}
+        wx.querySelector('i').className='fa-solid '+ic;
+        wx.querySelector('.temp').textContent=Math.round(c.temperature_2m)+'°';
+        wx.querySelector('.desc').textContent=desc;
+      }).catch(function(){ wx.querySelector('.desc').textContent='Indisponível'; });
+  }
+})();
+</script>
 {% endblock %}

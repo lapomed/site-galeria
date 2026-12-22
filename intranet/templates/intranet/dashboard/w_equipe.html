@@ -1,0 +1,7 @@
+<p class="dw-muted" style="margin-bottom:10px"><span class="dw-big" style="font-size:26px">{{ team_count }}</span> membros ativos</p>
+<div class="dw-avatars">
+  {% for m in team_members %}
+    {% if m.photo %}<img class="dw-av" src="{{ m.photo.url }}" alt="{{ m.name }}" title="{{ m.name }}" loading="lazy">
+    {% else %}<span class="dw-av-ph" title="{{ m.name }}">{{ m.name|slice:':1'|upper }}</span>{% endif %}
+  {% empty %}<p class="dw-muted">Sem membros cadastrados.</p>{% endfor %}
+</div>

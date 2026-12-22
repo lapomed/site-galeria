@@ -1,0 +1,6 @@
+<div class="dw-panorama">
+  <a href="{% url 'intranet:boards_list' %}" class="dw-stat dw-link"><p class="n">{{ counts.abertos }}</p><p class="l">Itens abertos</p></a>
+  <a href="{% url 'intranet:boards_list' %}" class="dw-stat dw-link"><p class="n">{{ counts.concluidos }}</p><p class="l">Concluídos</p></a>
+  <a href="{% url 'intranet:boards_list' %}" class="dw-stat dw-link"><p class="n">{{ counts.quadros }}</p><p class="l">Projetos</p></a>
+  <a href="{% url 'intranet:events_list' %}" class="dw-stat dw-link"><p class="n" style="color:#caa300">{{ counts.eventos }}</p><p class="l">Eventos</p></a>
+</div>

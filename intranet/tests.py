@@ -932,3 +932,91 @@ class ContentCardTests(TestCase):
         cfg = ContentCardConfig.objects.get(slug="projetos")
         self.assertEqual(cfg.icon, "")
         self.assertEqual(cfg.color, "")
+
+
+class DashboardWidgetsTests(TestCase):
+    """Painel estilo Apple: widgets, catálogo, ordem por usuário."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.manager = User.objects.create_user("dwgestor", password="x")
+        IntranetAccess.objects.create(user=cls.manager, is_manager=True)
+        cls.colab = User.objects.create_user("dwcolab", password="x")
+        IntranetAccess.objects.create(user=cls.colab, content_publicacoes=True)
+        cls.outsider = User.objects.create_user("dwfora", password="x")
+
+    def _ctx(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse("intranet:dashboard")).context
+
+    def _keys(self, lst):
+        return [w["key"] for w in lst]
+
+    def test_sanitize_order(self):
+        from .dashboard_widgets import sanitize_order
+        self.assertEqual(
+            sanitize_order(["mural", "xxx", "mural", "panorama"], {"mural", "panorama"}),
+            ["mural", "panorama"],
+        )
+
+    def test_default_order_when_no_layout(self):
+        from .dashboard_widgets import DEFAULT_ORDER
+        self.assertEqual(self._keys(self._ctx(self.manager)["enabled"]), DEFAULT_ORDER)
+
+    def test_layout_applies_order(self):
+        from .models import DashboardLayout
+        DashboardLayout.objects.create(user=self.manager, order=["eventos", "mural"])
+        self.assertEqual(self._keys(self._ctx(self.manager)["enabled"]), ["eventos", "mural"])
+
+    def test_hidden_widget_goes_to_catalog(self):
+        from .models import DashboardLayout
+        DashboardLayout.objects.create(user=self.manager, order=["mural"])
+        ctx = self._ctx(self.manager)
+        self.assertEqual(self._keys(ctx["enabled"]), ["mural"])
+        self.assertIn("panorama", self._keys(ctx["available"]))
+
+    def test_content_widgets_respect_permission(self):
+        avail_mgr = self._keys(self._ctx(self.manager)["available"]) + self._keys(self._ctx(self.manager)["enabled"])
+        self.assertIn("content:projetos", avail_mgr)
+        all_colab = self._keys(self._ctx(self.colab)["available"]) + self._keys(self._ctx(self.colab)["enabled"])
+        self.assertIn("content:publicacoes", all_colab)
+        self.assertNotIn("content:projetos", all_colab)
+
+    def test_save_upserts_and_sanitizes(self):
+        from .models import DashboardLayout
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:dashboard_layout_save"),
+                             data=json.dumps({"order": ["eventos", "naoexiste", "mural"]}),
+                             content_type="application/json")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+        self.assertEqual(DashboardLayout.objects.get(user=self.manager).order, ["eventos", "mural"])
+        # upsert: segunda chamada atualiza a mesma linha
+        self.client.post(reverse("intranet:dashboard_layout_save"),
+                         data=json.dumps({"order": ["mural"]}), content_type="application/json")
+        self.assertEqual(DashboardLayout.objects.filter(user=self.manager).count(), 1)
+
+    def test_save_colab_cannot_enable_forbidden_content(self):
+        from .models import DashboardLayout
+        self.client.force_login(self.colab)
+        self.client.post(reverse("intranet:dashboard_layout_save"),
+                         data=json.dumps({"order": ["mural", "content:projetos"]}),
+                         content_type="application/json")
+        self.assertEqual(DashboardLayout.objects.get(user=self.colab).order, ["mural"])
+
+    def test_save_user_isolation(self):
+        from .models import DashboardLayout
+        DashboardLayout.objects.create(user=self.manager, order=["mural"])
+        self.client.force_login(self.colab)
+        self.client.post(reverse("intranet:dashboard_layout_save"),
+                         data=json.dumps({"order": ["eventos"]}), content_type="application/json")
+        self.assertEqual(DashboardLayout.objects.get(user=self.manager).order, ["mural"])
+
+    def test_save_requires_intranet(self):
+        self.client.force_login(self.outsider)
+        r = self.client.post(reverse("intranet:dashboard_layout_save"),
+                             data=json.dumps({"order": []}), content_type="application/json")
+        self.assertEqual(r.status_code, 403)
+
+    def test_dashboard_renders(self):
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(reverse("intranet:dashboard")).status_code, 200)

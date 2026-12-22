@@ -1,0 +1,6 @@
+{% for t in my_tasks %}
+<div class="dw-row">
+  <a href="{% url 'intranet:item_edit' t.pk %}" class="dw-link" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="fa-regular fa-circle" style="color:#c7ccd3;margin-right:7px"></i>{{ t.name }}</a>
+  {% if t.due_date %}<span class="dw-pill">{{ t.due_date|date:'d/m' }}</span>{% endif %}
+</div>
+{% empty %}<p class="dw-muted">Nenhuma tarefa atribuída a você. ✅</p>{% endfor %}
