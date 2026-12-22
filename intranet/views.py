@@ -904,6 +904,7 @@ def team_list(request):
     return render(request, "intranet/team/list.html", {
         "members": members, "users": users,
         "can_manage": manage, "nav": "equipe",
+        "can_edit_equipe": can_edit_content(request.user, "equipe"),
     })
 
 

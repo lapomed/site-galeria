@@ -27,9 +27,23 @@
 </div>
 {% endif %}
 
-<h2 class="font-serif text-lg text-gray-900 mb-5">Membros da equipe (perfis públicos)</h2>
+<div class="flex items-center justify-between mb-5">
+  <h2 class="font-serif text-lg text-gray-900">Membros da equipe (perfis públicos)</h2>
+  {% if can_edit_equipe %}<span class="text-xs text-gray-400">Clique num card para editar</span>{% endif %}
+</div>
 <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
   {% for m in members %}
+  {% if can_edit_equipe %}
+  <a href="{% url 'intranet:content_edit' 'equipe' m.pk %}" class="group bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3 hover:border-lapomed-gold hover:shadow transition">
+    {% if m.photo %}<img src="{{ m.photo.url }}" class="w-12 h-12 rounded-full object-cover" alt="">{% else %}<span class="w-12 h-12 rounded-full bg-gray-200"></span>{% endif %}
+    <div class="min-w-0 flex-1">
+      <p class="font-medium text-gray-800 truncate group-hover:text-lapomed-gold">{{ m.name }}</p>
+      <p class="text-xs text-gray-500 truncate">{{ m.role }}</p>
+      {% if m.user %}<p class="text-[11px] text-green-600">conta: {{ m.user.username }}</p>{% endif %}
+    </div>
+    <span class="text-gray-300 group-hover:text-lapomed-gold text-sm flex-shrink-0">✎</span>
+  </a>
+  {% else %}
   <div class="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
     {% if m.photo %}<img src="{{ m.photo.url }}" class="w-12 h-12 rounded-full object-cover" alt="">{% else %}<span class="w-12 h-12 rounded-full bg-gray-200"></span>{% endif %}
     <div class="min-w-0">
@@ -38,6 +52,7 @@
       {% if m.user %}<p class="text-[11px] text-green-600">conta: {{ m.user.username }}</p>{% endif %}
     </div>
   </div>
+  {% endif %}
   {% empty %}<p class="text-sm text-gray-400">Nenhum membro cadastrado.</p>{% endfor %}
 </div>
 {% endblock %}

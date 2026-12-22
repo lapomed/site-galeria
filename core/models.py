@@ -932,6 +932,12 @@ class HomeVideoSection(models.Model):
         verbose_name="Arquivo de vídeo (.mp4)",
         help_text="Usado quando não há link preenchido.",
     )
+    poster = models.ImageField(
+        upload_to="home/video/",
+        blank=True,
+        verbose_name="Thumbnail do vídeo (capa)",
+        help_text="Imagem mostrada antes do play (ex.: o quadro com o logo). Opcional — vazio usa a capa padrão.",
+    )
     foto1 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 1 (mosaico)")
     foto2 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 2 (mosaico)")
     foto3 = models.ImageField(upload_to="home/mosaico/", blank=True, verbose_name="Foto 3 (mosaico)")

@@ -1020,3 +1020,18 @@ class DashboardWidgetsTests(TestCase):
     def test_dashboard_renders(self):
         self.client.force_login(self.manager)
         self.assertEqual(self.client.get(reverse("intranet:dashboard")).status_code, 200)
+
+
+class TeamCardsClickableTests(TestCase):
+    """Cards de membros da equipe linkam pra edição de quem pode editar 'equipe'."""
+    @classmethod
+    def setUpTestData(cls):
+        from core.models import TeamMember
+        cls.m = TeamMember.objects.create(name="Fulano de Tal", role="Bolsista")
+        cls.manager = User.objects.create_user("tcgestor", password="x")
+        IntranetAccess.objects.create(user=cls.manager, is_manager=True)
+
+    def test_manager_card_links_to_edit(self):
+        self.client.force_login(self.manager)
+        html = self.client.get(reverse("intranet:team_list")).content.decode()
+        self.assertIn(reverse("intranet:content_edit", args=["equipe", self.m.pk]), html)
