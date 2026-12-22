@@ -697,6 +697,22 @@ class CoalitvsMember(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+            base = slugify(self.name)[:200] or "pesquisador"
+            slug = base
+            i = 2
+            while CoalitvsMember.objects.exclude(pk=self.pk).filter(slug=slug).exists():
+                slug = f"{base}-{i}"
+                i += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
+    def get_absolute_url(self):
+        from django.urls import reverse
+        return reverse('coalitvs_member_detail', args=[self.slug])
+
     def expertise_list(self):
         return [t.strip() for t in (self.expertise or '').split(',') if t.strip()]
 
