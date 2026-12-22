@@ -444,3 +444,33 @@ class DashboardLayout(models.Model):
 
     def __str__(self):
         return f"Painel de {self.user}"
+
+
+class QuickNote(models.Model):
+    """Bloco de anotações pessoais do painel (uma por usuário)."""
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, related_name="quick_note", on_delete=models.CASCADE,
+    )
+    body = models.TextField(blank=True, verbose_name="Anotações")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Nota de {self.user}"
+
+
+class UserLink(models.Model):
+    """Link útil configurável no painel (por usuário)."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="dashboard_links", on_delete=models.CASCADE,
+    )
+    label = models.CharField(max_length=120, verbose_name="Nome")
+    url = models.URLField(max_length=500, verbose_name="Endereço")
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Link do painel"
+        verbose_name_plural = "Links do painel"
+
+    def __str__(self):
+        return self.label

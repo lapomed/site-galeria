@@ -1,0 +1,9 @@
+{% if recent_media %}
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+  {% for f in recent_media %}
+  <a href="{% url 'repositorio:file_detail' f.pk %}" title="{{ f.name }}" style="display:block;aspect-ratio:1;border-radius:10px;overflow:hidden;border:1px solid #eceef1">
+    <img src="{% url 'repositorio:file_raw' f.pk %}" loading="lazy" alt="" style="width:100%;height:100%;object-fit:cover">
+  </a>
+  {% endfor %}
+</div>
+{% else %}<p class="dw-muted">Nenhuma imagem no repositório ainda.</p>{% endif %}

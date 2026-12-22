@@ -27,7 +27,7 @@ from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledMo
 from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
-    MuralPost, ContentCardConfig, DashboardLayout,
+    MuralPost, ContentCardConfig, DashboardLayout, QuickNote, UserLink,
 )
 from . import content_cards as cc
 from . import dashboard_widgets as dw
@@ -174,8 +174,12 @@ def dashboard(request):
         from repositorio.models import RepoFile
         repo_recent = list(RepoFile.objects.filter(status="ready").order_by("-created_at")[:4])
         repo_count = RepoFile.objects.filter(status="ready").count()
+        recent_media = [f for f in RepoFile.objects.filter(status="ready").order_by("-created_at")[:40]
+                        if f.kind() == "image"][:8]
     except Exception:
-        repo_recent, repo_count = [], 0
+        repo_recent, repo_count, recent_media = [], 0, []
+    quicknote = QuickNote.objects.filter(user=request.user).first()
+    user_links = list(UserLink.objects.filter(user=request.user))
 
     # --- Montagem dos widgets (ordem por usuário) --------------------------
     configs = {c.slug: c for c in ContentCardConfig.objects.all()}
@@ -215,6 +219,7 @@ def dashboard(request):
         "mural_posts": mural_posts, "nav": "dashboard",
         "project_items": project_items, "team_members": team_members,
         "team_count": team_count, "repo_recent": repo_recent, "repo_count": repo_count,
+        "recent_media": recent_media, "quicknote": quicknote, "user_links": user_links,
         "enabled": enabled, "available": available,
     }
     ctx.update(_month_calendar(now))
@@ -233,6 +238,38 @@ def dashboard_layout_save(request):
     clean = dw.sanitize_order(data.get("order") or [], known)
     DashboardLayout.objects.update_or_create(user=request.user, defaults={"order": clean})
     return JsonResponse({"ok": True, "order": clean})
+
+
+@intranet_required
+@require_POST
+def quicknote_save(request):
+    """Salva o bloco de notas rápidas do usuário."""
+    QuickNote.objects.update_or_create(
+        user=request.user, defaults={"body": (request.POST.get("body") or "")[:5000]},
+    )
+    messages.success(request, "Nota salva.")
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def userlink_add(request):
+    """Adiciona um link útil ao painel do usuário."""
+    label = (request.POST.get("label") or "").strip()[:120]
+    url = (request.POST.get("url") or "").strip()[:500]
+    if label and url:
+        if not url.startswith(("http://", "https://")):
+            url = "https://" + url
+        nxt = (UserLink.objects.filter(user=request.user).count())
+        UserLink.objects.create(user=request.user, label=label, url=url, order=nxt)
+    return redirect("intranet:dashboard")
+
+
+@intranet_required
+@require_POST
+def userlink_delete(request, pk):
+    get_object_or_404(UserLink, pk=pk, user=request.user).delete()
+    return redirect("intranet:dashboard")
 
 
 @intranet_required

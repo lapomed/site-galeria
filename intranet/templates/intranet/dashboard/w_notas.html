@@ -1,0 +1,6 @@
+<form method="post" action="{% url 'intranet:quicknote_save' %}" style="display:flex;flex-direction:column;gap:8px;flex:1">
+  {% csrf_token %}
+  <textarea name="body" rows="5" placeholder="Suas anotações pessoais…"
+    style="width:100%;flex:1;min-height:92px;border:1px solid #e7e9ee;border-radius:12px;padding:10px;font-size:13px;color:#39424e;resize:vertical">{{ quicknote.body|default:'' }}</textarea>
+  <button type="submit" class="self-end" style="align-self:flex-end;background:#caa300;color:#1f2733;font-weight:700;font-size:12px;padding:6px 14px;border-radius:9999px">Salvar nota</button>
+</form>

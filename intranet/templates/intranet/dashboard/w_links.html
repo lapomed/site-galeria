@@ -1,0 +1,17 @@
+<div style="flex:1">
+  {% for l in user_links %}
+  <div class="dw-row">
+    <a href="{{ l.url }}" target="_blank" rel="noopener" class="dw-link" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><i class="fa-solid fa-arrow-up-right-from-square" style="color:#9aa4b2;margin-right:7px"></i>{{ l.label }}</a>
+    <form method="post" action="{% url 'intranet:userlink_delete' l.pk %}">{% csrf_token %}<button type="submit" title="Remover" style="color:#c7ccd3;font-size:13px">✕</button></form>
+  </div>
+  {% empty %}<p class="dw-muted">Nenhum link ainda.</p>{% endfor %}
+</div>
+<details style="margin-top:10px">
+  <summary style="list-style:none;cursor:pointer;color:#caa300;font-size:13px;font-weight:600">＋ Adicionar link</summary>
+  <form method="post" action="{% url 'intranet:userlink_add' %}" style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+    {% csrf_token %}
+    <input name="label" required placeholder="Nome (ex.: FAPESP)" style="border:1px solid #e7e9ee;border-radius:10px;padding:7px 10px;font-size:13px">
+    <input name="url" required placeholder="https://…" style="border:1px solid #e7e9ee;border-radius:10px;padding:7px 10px;font-size:13px">
+    <button type="submit" style="background:#caa300;color:#1f2733;font-weight:700;font-size:12px;padding:6px 12px;border-radius:9999px">Adicionar</button>
+  </form>
+</details>

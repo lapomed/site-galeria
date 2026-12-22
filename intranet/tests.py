@@ -1035,3 +1035,47 @@ class TeamCardsClickableTests(TestCase):
         self.client.force_login(self.manager)
         html = self.client.get(reverse("intranet:team_list")).content.decode()
         self.assertIn(reverse("intranet:content_edit", args=["equipe", self.m.pk]), html)
+
+
+class DashboardExtraWidgetsTests(TestCase):
+    """Widgets #3: notas rápidas (QuickNote) e links úteis (UserLink), por usuário."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("wa", password="x")
+        IntranetAccess.objects.create(user=cls.a, menu_repositorio=True)
+        cls.b = User.objects.create_user("wb", password="x")
+        IntranetAccess.objects.create(user=cls.b, menu_repositorio=True)
+
+    def test_new_widgets_in_catalog(self):
+        import intranet.dashboard_widgets as dw
+        for k in ("midia-recente", "notas", "links"):
+            self.assertIn(k, dw.CORE_WIDGETS)
+
+    def test_quicknote_upsert_per_user(self):
+        from .models import QuickNote
+        self.client.force_login(self.a)
+        self.client.post(reverse("intranet:quicknote_save"), {"body": "Lembrar do seminário"})
+        self.assertEqual(QuickNote.objects.get(user=self.a).body, "Lembrar do seminário")
+        self.client.post(reverse("intranet:quicknote_save"), {"body": "Texto atualizado"})
+        self.assertEqual(QuickNote.objects.count(), 1)
+        self.assertEqual(QuickNote.objects.get(user=self.a).body, "Texto atualizado")
+
+    def test_userlink_add_normalizes_scheme_and_isolates_users(self):
+        from .models import UserLink
+        self.client.force_login(self.a)
+        self.client.post(reverse("intranet:userlink_add"), {"label": "FAPESP", "url": "fapesp.br"})
+        link = UserLink.objects.get(user=self.a)
+        self.assertEqual(link.url, "https://fapesp.br")
+        # outro usuário não vê o link
+        self.client.force_login(self.b)
+        self.assertEqual(UserLink.objects.filter(user=self.b).count(), 0)
+
+    def test_userlink_delete_only_own(self):
+        from .models import UserLink
+        link = UserLink.objects.create(user=self.a, label="X", url="https://x.com")
+        self.client.force_login(self.b)
+        self.client.post(reverse("intranet:userlink_delete", args=[link.pk]))
+        self.assertTrue(UserLink.objects.filter(pk=link.pk).exists())  # não apagou (não é dono)
+        self.client.force_login(self.a)
+        self.client.post(reverse("intranet:userlink_delete", args=[link.pk]))
+        self.assertFalse(UserLink.objects.filter(pk=link.pk).exists())

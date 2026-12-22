@@ -19,6 +19,9 @@ CORE_WIDGETS = {
     "clima":          {"title": "Previsão do tempo",  "icon": "fa-solid fa-cloud-sun",      "size": "md"},
     "calendario":     {"title": "Calendário",         "icon": "fa-solid fa-calendar",       "size": "md"},
     "itens-projetos": {"title": "Itens dos projetos", "icon": "fa-solid fa-diagram-project","size": "md"},
+    "midia-recente":  {"title": "Fotos / Mídia recente","icon": "fa-solid fa-images",       "size": "lg"},
+    "notas":          {"title": "Notas rápidas",      "icon": "fa-solid fa-note-sticky",    "size": "md"},
+    "links":          {"title": "Links úteis",        "icon": "fa-solid fa-link",           "size": "md"},
 }
 
 # Widgets ligados por padrão (quando o usuário ainda não personalizou), em ordem.
