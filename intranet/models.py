@@ -407,3 +407,24 @@ def seed_default_board(apps):
         item.assignees.set(task.assignees.all())
         # preserva a data original (auto_now_add sobrescreve no create)
         Item.objects.filter(pk=item.pk).update(created_at=task.created_at)
+
+
+class ContentCardConfig(models.Model):
+    """Personalização global (nome/ícone/cor) de um bloco do painel "Conteúdo do site".
+
+    1 linha por slug (card do CONTENT_REGISTRY ou card fixo). Campos em branco
+    caem no default definido em `intranet/content_cards.py`.
+    """
+    slug = models.CharField(max_length=60, unique=True, verbose_name="Bloco")
+    label = models.CharField(max_length=120, blank=True, verbose_name="Nome")
+    icon = models.CharField(max_length=60, blank=True, verbose_name="Ícone (classe Font Awesome)")
+    color = models.CharField(max_length=7, blank=True, verbose_name="Cor (#RRGGBB)")
+    order = models.IntegerField(default=0, verbose_name="Ordem")
+
+    class Meta:
+        ordering = ["order", "slug"]
+        verbose_name = "Bloco do painel de conteúdo"
+        verbose_name_plural = "Blocos do painel de conteúdo"
+
+    def __str__(self):
+        return self.label or self.slug

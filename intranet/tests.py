@@ -854,3 +854,81 @@ class DynamicCellTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Col people")
         self.assertContains(r, "Col dropdown")
+
+
+class ContentCardTests(TestCase):
+    """Painel 'Conteúdo do site' estilo iCloud: personalização global de blocos."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.manager = User.objects.create_user("ccgestor", password="x")
+        IntranetAccess.objects.create(user=cls.manager, is_manager=True)
+        cls.colab = User.objects.create_user("cccolab", password="x")
+        IntranetAccess.objects.create(user=cls.colab, content_publicacoes=True)
+
+    def _cards(self, user):
+        self.client.force_login(user)
+        return self.client.get(reverse("intranet:content_index")).context["cards"]
+
+    def _card(self, cards, slug):
+        return next((c for c in cards if c["slug"] == slug), None)
+
+    def test_default_icon_and_color(self):
+        c = self._card(self._cards(self.manager), "projetos")
+        self.assertEqual(c["icon"], "fa-solid fa-diagram-project")
+        self.assertTrue(c["color"].startswith("#"))
+
+    def test_fixed_cards_present(self):
+        cards = self._cards(self.manager)
+        self.assertIsNotNone(self._card(cards, "menu-topo"))
+        self.assertIsNotNone(self._card(cards, "acervo-publico"))
+
+    def test_config_overrides_default(self):
+        from .models import ContentCardConfig
+        ContentCardConfig.objects.create(slug="projetos", label="Meus Projetos",
+                                         icon="fa-solid fa-rocket", color="#123456")
+        c = self._card(self._cards(self.manager), "projetos")
+        self.assertEqual(c["label"], "Meus Projetos")
+        self.assertEqual(c["icon"], "fa-solid fa-rocket")
+        self.assertEqual(c["color"], "#123456")
+
+    def test_can_customize_only_manager(self):
+        self.client.force_login(self.manager)
+        self.assertTrue(self.client.get(reverse("intranet:content_index")).context["can_customize"])
+        self.client.force_login(self.colab)
+        self.assertFalse(self.client.get(reverse("intranet:content_index")).context["can_customize"])
+
+    def test_save_creates_then_updates(self):
+        from .models import ContentCardConfig
+        self.client.force_login(self.manager)
+        url = reverse("intranet:content_card_save")
+        r = self.client.post(url, {"slug": "projetos", "label": "P1",
+                                   "icon": "fa-solid fa-rocket", "color": "#112233"})
+        self.assertEqual(r.status_code, 302)
+        cfg = ContentCardConfig.objects.get(slug="projetos")
+        self.assertEqual(cfg.label, "P1")
+        self.client.post(url, {"slug": "projetos", "label": "P2",
+                               "icon": "fa-solid fa-star", "color": "#445566"})
+        self.assertEqual(ContentCardConfig.objects.filter(slug="projetos").count(), 1)
+        cfg.refresh_from_db()
+        self.assertEqual(cfg.label, "P2")
+
+    def test_save_manager_only(self):
+        self.client.force_login(self.colab)
+        r = self.client.post(reverse("intranet:content_card_save"),
+                             {"slug": "projetos", "label": "x"})
+        self.assertEqual(r.status_code, 403)
+
+    def test_save_unknown_slug_404(self):
+        self.client.force_login(self.manager)
+        r = self.client.post(reverse("intranet:content_card_save"), {"slug": "naoexiste"})
+        self.assertEqual(r.status_code, 404)
+
+    def test_save_sanitizes_icon_and_color(self):
+        from .models import ContentCardConfig
+        self.client.force_login(self.manager)
+        self.client.post(reverse("intranet:content_card_save"),
+                         {"slug": "projetos", "label": "x",
+                          "icon": "javascript:evil", "color": "red"})
+        cfg = ContentCardConfig.objects.get(slug="projetos")
+        self.assertEqual(cfg.icon, "")
+        self.assertEqual(cfg.color, "")

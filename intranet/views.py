@@ -10,6 +10,7 @@ from django.db.models import Count, Q
 from django.forms import modelform_factory
 from django.http import JsonResponse, Http404, HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -25,8 +26,9 @@ from .forms import EventForm, TaskForm, IntranetUserForm, NavItemForm, _StyledMo
 from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
-    MuralPost,
+    MuralPost, ContentCardConfig,
 )
+from . import content_cards as cc
 from .columns import normalize_cell, CellError
 from .permissions import (
     intranet_required, manager_required, menu_required, is_manager,
@@ -830,12 +832,55 @@ def user_form(request, pk=None):
 # ---------------------------------------------------------------------------
 @menu_required("conteudo")
 def content_index(request):
-    items = []
+    configs = {c.slug: c for c in ContentCardConfig.objects.all()}
+
+    def _card(slug, default_label, url, badge):
+        d = cc.default_for(slug)
+        cfg = configs.get(slug)
+        return {
+            "slug": slug,
+            "url": url,
+            "label": (cfg.label if cfg and cfg.label else default_label),
+            "icon": (cfg.icon if cfg and cfg.icon else d["icon"]),
+            "color": (cfg.color if cfg and cfg.color else d["color"]),
+            "badge": badge,
+        }
+
+    cards = [
+        _card(fc["slug"], fc["label"], reverse(fc["url_name"]), fc["badge"])
+        for fc in cc.FIXED_CARDS
+    ]
     for slug, cfg in CONTENT_REGISTRY.items():
         if can_edit_content(request.user, slug):
-            items.append({"slug": slug, **cfg,
-                          "count": cfg["model"].objects.count()})
-    return render(request, "intranet/content/index.html", {"items": items, "nav": "conteudo"})
+            cards.append(_card(
+                slug, cfg["label"],
+                reverse("intranet:content_list", args=[slug]),
+                f'{cfg["model"].objects.count()} itens',
+            ))
+
+    return render(request, "intranet/content/index.html", {
+        "cards": cards,
+        "can_customize": is_manager(request.user),
+        "icon_choices": cc.ICON_CHOICES,
+        "color_palette": cc.COLOR_PALETTE,
+        "nav": "conteudo",
+    })
+
+
+@manager_required
+@require_POST
+def content_card_save(request):
+    """Upsert global de nome/ícone/cor de um bloco do painel (só gestor)."""
+    slug = (request.POST.get("slug") or "").strip()
+    if slug not in cc.CARD_DEFAULTS:
+        raise Http404
+    ContentCardConfig.objects.update_or_create(slug=slug, defaults={
+        "label": (request.POST.get("label") or "").strip()[:120],
+        "icon": cc.clean_icon(request.POST.get("icon")),
+        "color": cc.clean_color(request.POST.get("color")),
+    })
+    messages.success(request, "Bloco atualizado.")
+    return redirect("intranet:content_index")
 
 
 def _get_cfg_or_404(request, slug):

@@ -68,6 +68,7 @@ urlpatterns = [
 
     # Conteúdo do site (genérico)
     path("conteudo/", views.content_index, name="content_index"),
+    path("conteudo/bloco/salvar/", views.content_card_save, name="content_card_save"),
     path("conteudo/<slug:slug>/", views.content_list, name="content_list"),
     path("conteudo/<slug:slug>/novo/", views.content_form, name="content_create"),
     path("conteudo/<slug:slug>/<int:pk>/editar/", views.content_form, name="content_edit"),

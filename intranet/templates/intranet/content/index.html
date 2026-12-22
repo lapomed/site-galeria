@@ -1,31 +1,178 @@
 {% extends 'intranet/base_intranet.html' %}
 {% block title %}Conteúdo do site | Intranet{% endblock %}
 {% block page_title %}Conteúdo do site{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+  /* ---- Grade estilo iCloud ---- */
+  .cc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 1.5rem 1rem; }
+  .cc-tile { position: relative; display: flex; flex-direction: column; align-items: center; }
+  .cc-link { display: flex; flex-direction: column; align-items: center; gap: .5rem; width: 100%; text-decoration: none; }
+  .cc-icon { width: 66px; height: 66px; border-radius: 18px; display: flex; align-items: center; justify-content: center;
+             color: #fff; font-size: 28px; box-shadow: 0 8px 16px -6px rgba(0,0,0,.4); transition: transform .14s ease; }
+  .cc-link:hover .cc-icon { transform: translateY(-3px) scale(1.04); }
+  .cc-label { font-family: 'Cinzel', serif; font-size: .8rem; color: #374151; line-height: 1.18;
+              display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .cc-badge { font-size: 10px; color: #9ca3af; margin-top: -.25rem; }
+  .cc-dots { position: absolute; top: -8px; right: 2px; width: 26px; height: 26px; border-radius: 999px;
+             border: 1px solid #e5e7eb; background: #fff; color: #9ca3af; cursor: pointer; line-height: 1;
+             display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .12s; z-index: 5; }
+  .cc-tile:hover .cc-dots { opacity: 1; }
+  .cc-dots:hover { color: #111827; border-color: #f0c300; }
+
+  /* ---- Modal editor ---- */
+  #ccModal { display: none; position: fixed; inset: 0; z-index: 60; padding: 1rem; align-items: center; justify-content: center; }
+  #ccModal.cc-open { display: flex; }
+  .cc-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.6); }
+  .cc-card { position: relative; background: #fff; border-radius: 1rem; width: 100%; max-width: 32rem;
+             max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,.45); }
+  .cc-head { display: flex; align-items: center; justify-content: space-between; padding: .9rem 1.25rem; border-bottom: 1px solid #e5e7eb; }
+  .cc-body { padding: 1.25rem; overflow: auto; }
+  .cc-preview { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; }
+  .cc-prev-icon { width: 56px; height: 56px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+                  color: #fff; font-size: 24px; flex-shrink: 0; }
+  .cc-input { width: 100%; border: 1px solid #d1d5db; border-radius: .5rem; padding: .5rem .75rem; font-size: .9rem; }
+  .cc-input:focus { outline: none; border-color: #f0c300; }
+  .cc-section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #6b7280; font-weight: 700; margin: 1rem 0 .4rem; }
+  .cc-swatches { display: flex; flex-wrap: wrap; gap: .4rem; }
+  .cc-swatch { width: 26px; height: 26px; border-radius: 999px; cursor: pointer; border: 2px solid transparent; }
+  .cc-swatch.sel { border-color: #111827; box-shadow: 0 0 0 2px #fff inset; }
+  .cc-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: .35rem;
+              max-height: 180px; overflow: auto; border: 1px solid #f3f4f6; border-radius: .5rem; padding: .5rem; }
+  .cc-ico-btn { height: 40px; border-radius: .5rem; border: 1px solid transparent; background: #f9fafb; color: #4b5563;
+                font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .cc-ico-btn:hover { background: #f3f4f6; }
+  .cc-ico-btn.sel { background: #fff7d6; border-color: #f0c300; color: #92700a; }
+  .cc-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .9rem 1.25rem; border-top: 1px solid #e5e7eb; }
+</style>
+{% endblock %}
+
 {% block content %}
-<p class="text-sm text-gray-500 mb-6">Edite o que aparece no site público. As alterações entram no ar no próximo deploy / imediatamente, conforme o conteúdo.</p>
-<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-  <a href="{% url 'intranet:menu_list' %}" class="bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow-sm transition block">
-    <div class="flex items-center justify-between">
-      <span class="text-2xl">🧭</span>
-      <span class="text-xs text-gray-400">ligar/desligar</span>
-    </div>
-    <p class="font-serif text-lg text-gray-900 mt-3">Menu do topo do site</p>
-  </a>
-  <a href="{% url 'repositorio:acervo_list' %}" class="bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow-sm transition block">
-    <div class="flex items-center justify-between">
-      <span class="text-2xl">🏛️</span>
-      <span class="text-xs text-gray-400">curadoria</span>
-    </div>
-    <p class="font-serif text-lg text-gray-900 mt-3">Acervo público</p>
-  </a>
-  {% for it in items %}
-  <a href="{% url 'intranet:content_list' it.slug %}" class="bg-white rounded-xl border border-gray-200 p-5 hover:border-lapomed-gold hover:shadow-sm transition block">
-    <div class="flex items-center justify-between">
-      <span class="text-2xl">{{ it.icon }}</span>
-      <span class="text-xs text-gray-400">{{ it.count }} itens</span>
-    </div>
-    <p class="font-serif text-lg text-gray-900 mt-3">{{ it.label }}</p>
-  </a>
-  {% empty %}<p class="text-sm text-gray-400">Você não tem permissão para editar conteúdo do site.</p>{% endfor %}
+<p class="text-sm text-gray-500 mb-6">Edite o que aparece no site público. As alterações entram no ar no próximo deploy / imediatamente, conforme o conteúdo.{% if can_customize %} Passe o mouse num bloco e use <span class="font-semibold">⋮</span> para renomear ou trocar o ícone.{% endif %}</p>
+
+<div class="cc-grid">
+  {% for card in cards %}
+  <div class="cc-tile">
+    <a href="{{ card.url }}" class="cc-link">
+      <span class="cc-icon" style="background: {{ card.color }}"><i class="{{ card.icon }}"></i></span>
+      <span class="cc-label">{{ card.label }}</span>
+      <span class="cc-badge">{{ card.badge }}</span>
+    </a>
+    {% if can_customize %}
+    <button type="button" class="cc-dots" title="Personalizar"
+            data-slug="{{ card.slug }}" data-label="{{ card.label }}"
+            data-icon="{{ card.icon }}" data-color="{{ card.color }}">⋮</button>
+    {% endif %}
+  </div>
+  {% empty %}
+  <p class="text-sm text-gray-400">Você não tem permissão para editar conteúdo do site.</p>
+  {% endfor %}
 </div>
+
+{% if can_customize %}
+{# ---- Modal: personalizar bloco ---- #}
+<div id="ccModal">
+  <div class="cc-backdrop" id="ccBackdrop"></div>
+  <form class="cc-card" method="post" action="{% url 'intranet:content_card_save' %}">
+    {% csrf_token %}
+    <input type="hidden" name="slug" id="ccSlug">
+    <input type="hidden" name="icon" id="ccIcon">
+    <input type="hidden" name="color" id="ccColor">
+    <div class="cc-head">
+      <h3 class="font-serif text-lg text-gray-900">Personalizar bloco</h3>
+      <button type="button" id="ccClose" class="text-gray-400 hover:text-gray-800 text-2xl leading-none px-2" aria-label="Fechar">&times;</button>
+    </div>
+    <div class="cc-body">
+      <div class="cc-preview">
+        <span class="cc-prev-icon" id="ccPrevIcon"><i id="ccPrevI" class=""></i></span>
+        <div class="flex-1 min-w-0">
+          <label class="cc-section-label" style="margin-top:0">Nome do bloco</label>
+          <input type="text" name="label" id="ccLabel" class="cc-input" maxlength="120" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="cc-section-label">Cor</div>
+      <div class="cc-swatches" id="ccSwatches">
+        {% for hex in color_palette %}
+        <span class="cc-swatch" data-color="{{ hex }}" style="background: {{ hex }}" title="{{ hex }}"></span>
+        {% endfor %}
+      </div>
+
+      <div class="cc-section-label">Ícone</div>
+      <input type="text" id="ccIconSearch" class="cc-input" placeholder="Buscar ícone… (ex.: book, map, users)" autocomplete="off" style="margin-bottom:.5rem">
+      <div class="cc-icons" id="ccIcons">
+        {% for ic in icon_choices %}
+        <button type="button" class="cc-ico-btn" data-icon="{{ ic }}" title="{{ ic }}"><i class="{{ ic }}"></i></button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="cc-foot">
+      <button type="button" id="ccCancel" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50">Cancelar</button>
+      <button type="submit" class="rounded-lg bg-lapomed-gold hover:brightness-95 text-gray-900 font-bold text-sm px-4 py-2">Salvar</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{% if can_customize %}
+<script>
+(function () {
+  "use strict";
+  var modal = document.getElementById('ccModal');
+  if (!modal) return;
+  var slugEl = document.getElementById('ccSlug');
+  var iconEl = document.getElementById('ccIcon');
+  var colorEl = document.getElementById('ccColor');
+  var labelEl = document.getElementById('ccLabel');
+  var prevIcon = document.getElementById('ccPrevIcon');
+  var prevI = document.getElementById('ccPrevI');
+  var swatches = Array.prototype.slice.call(document.querySelectorAll('#ccSwatches .cc-swatch'));
+  var icoBtns = Array.prototype.slice.call(document.querySelectorAll('#ccIcons .cc-ico-btn'));
+  var search = document.getElementById('ccIconSearch');
+
+  function paint() {
+    var ic = iconEl.value, col = colorEl.value;
+    prevIcon.style.background = col;
+    prevI.className = ic;
+    swatches.forEach(function (s) { s.classList.toggle('sel', s.getAttribute('data-color') === col); });
+    icoBtns.forEach(function (b) { b.classList.toggle('sel', b.getAttribute('data-icon') === ic); });
+  }
+
+  function openModal(btn) {
+    slugEl.value = btn.getAttribute('data-slug');
+    labelEl.value = btn.getAttribute('data-label') || '';
+    iconEl.value = btn.getAttribute('data-icon') || '';
+    colorEl.value = btn.getAttribute('data-color') || '';
+    paint();
+    modal.classList.add('cc-open');
+  }
+  function closeModal() { modal.classList.remove('cc-open'); }
+
+  document.querySelectorAll('.cc-dots').forEach(function (btn) {
+    btn.addEventListener('click', function () { openModal(btn); });
+  });
+  swatches.forEach(function (s) {
+    s.addEventListener('click', function () { colorEl.value = s.getAttribute('data-color'); paint(); });
+  });
+  icoBtns.forEach(function (b) {
+    b.addEventListener('click', function () { iconEl.value = b.getAttribute('data-icon'); paint(); });
+  });
+  if (search) {
+    search.addEventListener('input', function () {
+      var q = this.value.toLowerCase().trim();
+      icoBtns.forEach(function (b) {
+        b.style.display = (!q || b.getAttribute('data-icon').toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+      });
+    });
+  }
+  document.getElementById('ccClose').addEventListener('click', closeModal);
+  document.getElementById('ccCancel').addEventListener('click', closeModal);
+  document.getElementById('ccBackdrop').addEventListener('click', closeModal);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && modal.classList.contains('cc-open')) closeModal(); });
+})();
+</script>
+{% endif %}
 {% endblock %}
