@@ -30,6 +30,10 @@ urlpatterns = [
     path("upload/concluir/", views.upload_complete, name="upload_complete"),
     path("upload/abortar/", views.upload_abort, name="upload_abort"),
 
+    # Filtros salvos (por usuário)
+    path("filtros/salvar/", views.saved_view_create, name="saved_view_create"),
+    path("filtros/<int:pk>/excluir/", views.saved_view_delete, name="saved_view_delete"),
+
     # Acervo público (curadoria)
     path("acervo/", views.acervo_list, name="acervo_list"),
 

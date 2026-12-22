@@ -2,17 +2,18 @@ import json
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, Q
 from django.http import JsonResponse, Http404, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
+from django.utils.http import urlencode
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from intranet.permissions import menu_required
 
 from . import services
-from .models import RepoFolder, RepoFile, MetadataTemplate
+from .models import RepoFolder, RepoFile, MetadataTemplate, SavedView
 
 MENU = "repositorio"
 
@@ -43,24 +44,62 @@ def _unique_public_slug(title, exclude_pk=None):
 
 PER_PAGE_OPTIONS = [5, 10, 15, 20, 25, 50, 100]
 PER_PAGE_DEFAULT = 10
+SORT_FIELDS = {"name", "-name", "size", "-size", "created_at", "-created_at"}
+DEFAULT_SORT = "-created_at"
+TYPE_OPTIONS = [
+    ("map", "Mapa"), ("3d", "Modelo 3D"), ("data", "Planilha"),
+    ("image", "Imagem"), ("pdf", "PDF"), ("other", "Outro"),
+]
 
 
-def _paginate(request, qs):
-    """Pagina um queryset conforme ?per_page= e ?page= (com fallbacks seguros)."""
+def _per_page(value):
     try:
-        per_page = int(request.GET.get("per_page", PER_PAGE_DEFAULT))
+        v = int(value or PER_PAGE_DEFAULT)
     except (TypeError, ValueError):
-        per_page = PER_PAGE_DEFAULT
-    if per_page not in PER_PAGE_OPTIONS:
-        per_page = PER_PAGE_DEFAULT
-    page_obj = Paginator(qs, per_page).get_page(request.GET.get("page"))
-    return page_obj, per_page
+        v = PER_PAGE_DEFAULT
+    return v if v in PER_PAGE_OPTIONS else PER_PAGE_DEFAULT
+
+
+def _kind_q(kind):
+    """Q por extensão para um 'kind' (map/3d/data/image/pdf/other)."""
+    known = Q()
+    for e in RepoFile.KIND_BY_EXT:
+        known |= Q(name__iendswith="." + e) | Q(original_filename__iendswith="." + e)
+    if kind == "other":
+        return ~known
+    q = Q()
+    for e in [e for e, k in RepoFile.KIND_BY_EXT.items() if k == kind]:
+        q |= Q(name__iendswith="." + e) | Q(original_filename__iendswith="." + e)
+    return q
 
 
 def _browse(request, folder):
-    subfolders = RepoFolder.objects.filter(parent=folder)
-    files = RepoFile.objects.filter(folder=folder)
-    page_obj, per_page = _paginate(request, files)
+    q = (request.GET.get("q") or "").strip()
+    ftype = (request.GET.get("type") or "").strip()
+    status = (request.GET.get("status") or "").strip()
+    sort = request.GET.get("sort") or ""
+    if sort not in SORT_FIELDS:
+        sort = DEFAULT_SORT
+    is_search = bool(q or ftype or status)
+
+    # Busca é global (atravessa pastas); navegação fica escopada na pasta atual.
+    files = RepoFile.objects.all() if is_search else RepoFile.objects.filter(folder=folder)
+    if q:
+        files = files.filter(Q(name__icontains=q) | Q(original_filename__icontains=q))
+    if ftype in dict(TYPE_OPTIONS):
+        files = files.filter(_kind_q(ftype))
+    if status in dict(RepoFile.STATUS_CHOICES):
+        files = files.filter(status=status)
+    files = files.order_by(sort)
+
+    per_page = _per_page(request.GET.get("per_page"))
+    page_obj = Paginator(files, per_page).get_page(request.GET.get("page"))
+    subfolders = [] if is_search else list(RepoFolder.objects.filter(parent=folder))
+
+    base = {k: v for k, v in (("q", q), ("type", ftype), ("status", status), ("per_page", per_page)) if v}
+    params_no_sort = urlencode(base)
+    params_no_page = urlencode({**base, **({"sort": sort} if sort != DEFAULT_SORT else {})})
+
     return render(request, "repositorio/browse.html", {
         "folder": folder,
         "breadcrumb": folder.breadcrumb() if folder else [],
@@ -68,11 +107,48 @@ def _browse(request, folder):
         "page_obj": page_obj,
         "per_page": per_page,
         "per_page_options": PER_PAGE_OPTIONS,
+        "q": q, "type": ftype, "status": status, "sort": sort,
+        "is_search": is_search,
+        "type_options": TYPE_OPTIONS,
+        "status_options": RepoFile.STATUS_CHOICES,
+        "params_no_sort": params_no_sort,
+        "params_no_page": params_no_page,
+        "saved_views": SavedView.objects.filter(user=request.user),
         "templates": MetadataTemplate.objects.all(),
         "part_size": services.settings.B2_PART_SIZE,
         "storage_ok": services.is_configured(),
         "nav": MENU,
     })
+
+
+@menu_required(MENU)
+@require_POST
+def saved_view_create(request):
+    """Salva (upsert por nome) o filtro atual do usuário."""
+    name = (request.POST.get("name") or "").strip()[:120]
+    if not name:
+        messages.error(request, "Dê um nome ao filtro.")
+        return redirect("repositorio:index")
+    ftype = (request.POST.get("type") or "").strip()
+    status = (request.POST.get("status") or "").strip()
+    sort = request.POST.get("sort") or ""
+    SavedView.objects.update_or_create(user=request.user, name=name, defaults={
+        "query": (request.POST.get("q") or "").strip()[:200],
+        "file_type": ftype if ftype in dict(TYPE_OPTIONS) else "",
+        "status": status if status in dict(RepoFile.STATUS_CHOICES) else "",
+        "sort": sort if sort in SORT_FIELDS else "",
+        "per_page": _per_page(request.POST.get("per_page")),
+    })
+    messages.success(request, "Filtro salvo.")
+    return redirect("repositorio:index")
+
+
+@menu_required(MENU)
+@require_POST
+def saved_view_delete(request, pk):
+    get_object_or_404(SavedView, pk=pk, user=request.user).delete()
+    messages.success(request, "Filtro removido.")
+    return redirect("repositorio:index")
 
 
 # ---------------------------------------------------------------------------

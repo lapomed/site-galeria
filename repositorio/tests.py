@@ -373,3 +373,146 @@ class CuradoriaTests(TestCase):
         r = self.client.get(reverse("repositorio:acervo_list"))
         self.assertIn(pub, list(r.context["files"]))
         self.assertNotIn(priv, list(r.context["files"]))
+
+
+@override_settings(
+    B2_ENDPOINT="https://s3.example.com", B2_REGION="r",
+    B2_KEY_ID="k", B2_APP_KEY="s", B2_BUCKET="b",
+)
+class SmartTableTests(TestCase):
+    """Pesquisa global + filtro (tipo/status) + ordenação na lista de arquivos."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = User.objects.create_user("smart", password="x")
+        IntranetAccess.objects.create(user=cls.member, menu_repositorio=True)
+        cls.outsider = User.objects.create_user("smart_out", password="x")
+        IntranetAccess.objects.create(user=cls.outsider, menu_repositorio=False)
+        cls.A = RepoFolder.objects.create(name="Pasta A")
+        cls.B = RepoFolder.objects.create(name="Pasta B")
+        RepoFile.objects.create(name="mapa.kmz", object_key="k/mapa.kmz", status="ready", folder=cls.A)
+        RepoFile.objects.create(name="foto.jpg", object_key="k/foto.jpg", status="ready", folder=cls.A)
+        RepoFile.objects.create(name="artigo.pdf", object_key="k/artigo.pdf", status="ready", folder=cls.A)
+        RepoFile.objects.create(name="plan.xlsx", object_key="k/plan.xlsx", status="ready", folder=cls.B)
+        RepoFile.objects.create(name="mapa2.kml", object_key="k/mapa2.kml", status="ready", folder=cls.B)
+        RepoFile.objects.create(name="doc.docx", object_key="k/doc.docx", status="ready")
+        RepoFile.objects.create(name="subindo.kmz", object_key="k/subindo.kmz", status="uploading")
+
+    def setUp(self):
+        self.client.force_login(self.member)
+
+    def _names(self, resp):
+        return sorted(f.name for f in resp.context["page_obj"])
+
+    def test_search_is_global_across_folders(self):
+        r = self.client.get(reverse("repositorio:index"), {"q": "mapa"})
+        self.assertEqual(self._names(r), ["mapa.kmz", "mapa2.kml"])
+        self.assertTrue(r.context["is_search"])
+
+    def test_search_hides_subfolders(self):
+        r = self.client.get(reverse("repositorio:index"), {"q": "mapa"})
+        self.assertFalse(r.context["subfolders"])
+
+    def test_navigation_mode_shows_subfolders(self):
+        r = self.client.get(reverse("repositorio:index"))
+        self.assertFalse(r.context["is_search"])
+        self.assertEqual(sorted(f.name for f in r.context["subfolders"]), ["Pasta A", "Pasta B"])
+
+    def test_filter_type_pdf(self):
+        r = self.client.get(reverse("repositorio:index"), {"type": "pdf"})
+        self.assertEqual(self._names(r), ["artigo.pdf"])
+
+    def test_filter_type_map(self):
+        # pega todos os .kmz/.kml, inclusive o que está "uploading" (tipo != status)
+        r = self.client.get(reverse("repositorio:index"), {"type": "map"})
+        self.assertEqual(self._names(r), ["mapa.kmz", "mapa2.kml", "subindo.kmz"])
+
+    def test_filter_type_other_excludes_known(self):
+        r = self.client.get(reverse("repositorio:index"), {"type": "other"})
+        self.assertEqual(self._names(r), ["doc.docx"])
+
+    def test_filter_status(self):
+        r = self.client.get(reverse("repositorio:index"), {"status": "uploading"})
+        self.assertEqual(self._names(r), ["subindo.kmz"])
+
+    def test_sort_name_asc_and_desc(self):
+        asc = [f.name for f in self.client.get(reverse("repositorio:index"), {"q": "mapa", "sort": "name"}).context["page_obj"]]
+        self.assertEqual(asc, ["mapa.kmz", "mapa2.kml"])
+        desc = [f.name for f in self.client.get(reverse("repositorio:index"), {"q": "mapa", "sort": "-name"}).context["page_obj"]]
+        self.assertEqual(desc, ["mapa2.kml", "mapa.kmz"])
+
+    def test_invalid_sort_falls_back(self):
+        r = self.client.get(reverse("repositorio:index"), {"q": "mapa", "sort": "evil; drop"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["sort"], "-created_at")
+
+    def test_search_requires_menu(self):
+        self.client.force_login(self.outsider)
+        self.assertEqual(self.client.get(reverse("repositorio:index"), {"q": "mapa"}).status_code, 403)
+
+
+@override_settings(
+    B2_ENDPOINT="https://s3.example.com", B2_REGION="r",
+    B2_KEY_ID="k", B2_APP_KEY="s", B2_BUCKET="b",
+)
+class SavedViewTests(TestCase):
+    """Filtros salvos por usuário."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("ua", password="x")
+        IntranetAccess.objects.create(user=cls.a, menu_repositorio=True)
+        cls.b = User.objects.create_user("ub", password="x")
+        IntranetAccess.objects.create(user=cls.b, menu_repositorio=True)
+        cls.outsider = User.objects.create_user("uo", password="x")
+        IntranetAccess.objects.create(user=cls.outsider, menu_repositorio=False)
+
+    def test_create_saved_view(self):
+        from .models import SavedView
+        self.client.force_login(self.a)
+        r = self.client.post(reverse("repositorio:saved_view_create"), {
+            "name": "PDFs", "q": "", "type": "pdf", "status": "", "sort": "name", "per_page": "25",
+        })
+        self.assertEqual(r.status_code, 302)
+        sv = SavedView.objects.get(user=self.a, name="PDFs")
+        self.assertEqual(sv.file_type, "pdf")
+        self.assertEqual(sv.per_page, 25)
+
+    def test_create_is_upsert(self):
+        from .models import SavedView
+        self.client.force_login(self.a)
+        url = reverse("repositorio:saved_view_create")
+        self.client.post(url, {"name": "X", "type": "pdf"})
+        self.client.post(url, {"name": "X", "type": "map"})
+        self.assertEqual(SavedView.objects.filter(user=self.a, name="X").count(), 1)
+        self.assertEqual(SavedView.objects.get(user=self.a, name="X").file_type, "map")
+
+    def test_delete_saved_view(self):
+        from .models import SavedView
+        self.client.force_login(self.a)
+        sv = SavedView.objects.create(user=self.a, name="Z")
+        r = self.client.post(reverse("repositorio:saved_view_delete", args=[sv.pk]))
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(SavedView.objects.filter(pk=sv.pk).exists())
+
+    def test_user_isolation_context_and_delete(self):
+        from .models import SavedView
+        sv = SavedView.objects.create(user=self.a, name="SóDoA")
+        # B não vê os filtros de A
+        self.client.force_login(self.b)
+        ctx = self.client.get(reverse("repositorio:index")).context["saved_views"]
+        self.assertEqual(list(ctx), [])
+        # B não apaga filtro de A
+        r = self.client.post(reverse("repositorio:saved_view_delete", args=[sv.pk]))
+        self.assertEqual(r.status_code, 404)
+        self.assertTrue(SavedView.objects.filter(pk=sv.pk).exists())
+
+    def test_saved_views_in_context(self):
+        from .models import SavedView
+        SavedView.objects.create(user=self.a, name="Meu Filtro")
+        self.client.force_login(self.a)
+        names = [v.name for v in self.client.get(reverse("repositorio:index")).context["saved_views"]]
+        self.assertIn("Meu Filtro", names)
+
+    def test_create_requires_menu(self):
+        self.client.force_login(self.outsider)
+        r = self.client.post(reverse("repositorio:saved_view_create"), {"name": "X"})
+        self.assertEqual(r.status_code, 403)

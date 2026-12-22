@@ -157,3 +157,42 @@ class RepoFile(models.Model):
     def public_url(self):
         from django.urls import reverse
         return reverse("acervo:item", args=[self.public_slug])
+
+
+class SavedView(models.Model):
+    """Filtro salvo por usuário na tabela do repositório (pesquisa/tipo/status/ordem)."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="repo_saved_views", on_delete=models.CASCADE,
+    )
+    name = models.CharField(max_length=120, verbose_name="Nome")
+    query = models.CharField(max_length=200, blank=True)       # pesquisa (q)
+    file_type = models.CharField(max_length=10, blank=True)    # map/3d/data/image/pdf/other
+    status = models.CharField(max_length=12, blank=True)       # ready/uploading/error
+    sort = models.CharField(max_length=20, blank=True)         # name/-name/size/-size/created_at/-created_at
+    per_page = models.PositiveIntegerField(default=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        unique_together = ("user", "name")
+        verbose_name = "Filtro salvo"
+        verbose_name_plural = "Filtros salvos"
+
+    def __str__(self):
+        return self.name
+
+    def querystring(self):
+        """Monta a querystring que reaplica este filtro (busca é global → vai pra raiz)."""
+        from django.utils.http import urlencode
+        params = {}
+        if self.query:
+            params["q"] = self.query
+        if self.file_type:
+            params["type"] = self.file_type
+        if self.status:
+            params["status"] = self.status
+        if self.sort:
+            params["sort"] = self.sort
+        if self.per_page:
+            params["per_page"] = self.per_page
+        return urlencode(params)
