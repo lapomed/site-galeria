@@ -57,6 +57,13 @@
 {# ------------------------------------------------------------------ #}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
   <nav class="flex items-center flex-wrap gap-1 text-sm text-gray-500">
+    {% if folder %}
+    <a href="{% if folder.parent %}{% url 'repositorio:browse' folder.parent.pk %}{% else %}{% url 'repositorio:index' %}{% endif %}"
+       title="Voltar" aria-label="Voltar" style="width:32px;height:32px"
+       class="inline-flex items-center justify-center flex-shrink-0 rounded-full border border-gray-200 bg-white text-gray-600 hover:border-lapomed-gold hover:text-gray-800 transition-colors mr-1">
+      <i class="fa-solid fa-arrow-left"></i>
+    </a>
+    {% endif %}
     <a href="{% url 'repositorio:index' %}" class="hover:text-lapomed-gold font-medium">Repositório</a>
     {% for f in breadcrumb %}
       <span class="text-gray-300">›</span>
