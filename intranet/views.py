@@ -28,6 +28,7 @@ from .models import (
     Task, Board, StatusLabel, Group, Item, Update, BoardColumn, ItemValue,
     DEFAULT_STATUS_LABELS, PRIORITY_CHOICES, DYNAMIC_COLUMN_KINDS, seed_board_columns,
     MuralPost, ContentCardConfig, DashboardLayout, QuickNote, UserLink, UserShortcut,
+    Note,
 )
 from . import content_cards as cc
 from . import dashboard_widgets as dw
@@ -181,6 +182,10 @@ def dashboard(request):
     quicknote = QuickNote.objects.filter(user=request.user).first()
     user_links = list(UserLink.objects.filter(user=request.user))
     can_edit_equipe = can_edit_content(request.user, "equipe")
+    # App Notes: notas recentes (tile) + notas marcadas p/ Notas rápidas
+    notes_active = Note.objects.filter(user=request.user, trashed_at__isnull=True)
+    notes_recent = list(notes_active[:4])
+    quick_pinned = list(notes_active.filter(show_in_quick=True)[:6])
 
     # --- Montagem dos widgets (ordem por usuário) --------------------------
     configs = {c.slug: c for c in ContentCardConfig.objects.all()}
@@ -238,6 +243,7 @@ def dashboard(request):
         "project_items": project_items, "team_members": team_members,
         "team_count": team_count, "repo_recent": repo_recent, "repo_count": repo_count,
         "recent_media": recent_media, "quicknote": quicknote, "user_links": user_links,
+        "notes_recent": notes_recent, "quick_pinned": quick_pinned,
         "enabled": enabled, "available": available,
         "user_shortcuts": user_shortcuts, "can_edit_equipe": can_edit_equipe,
         "shortcut_targets": dw.SHORTCUT_TARGETS,
@@ -325,6 +331,85 @@ def userlink_add(request):
 def userlink_delete(request, pk):
     get_object_or_404(UserLink, pk=pk, user=request.user).delete()
     return redirect("intranet:dashboard")
+
+
+# --- App Notes (estilo Apple Notes), por usuário ---------------------------
+def _note_json(n):
+    return {
+        "id": n.pk, "title": n.title, "body": n.body,
+        "pinned": n.pinned, "quick": n.show_in_quick,
+        "trashed": n.trashed_at is not None,
+        "updated": timezone.localtime(n.updated_at).strftime("%d/%m/%Y %H:%M"),
+    }
+
+
+@intranet_required
+def notes_data(request):
+    """Lista as notas do usuário (ativas + lixeira), em JSON."""
+    rows = Note.objects.filter(user=request.user)
+    return JsonResponse({"notes": [_note_json(n) for n in rows]})
+
+
+@intranet_required
+@require_POST
+def note_create(request):
+    """Cria uma nota vazia e devolve seus dados."""
+    n = Note.objects.create(user=request.user)
+    return JsonResponse(_note_json(n))
+
+
+@intranet_required
+@require_POST
+def note_save(request, pk):
+    """Autosave de título/corpo de uma nota do usuário."""
+    n = get_object_or_404(Note, pk=pk, user=request.user)
+    n.title = (request.POST.get("title") or "")[:200]
+    n.body = (request.POST.get("body") or "")[:20000]
+    n.save(update_fields=["title", "body", "updated_at"])
+    return JsonResponse(_note_json(n))
+
+
+@intranet_required
+@require_POST
+def note_flag(request, pk):
+    """Alterna 'fixada' (pinned) e/ou 'exibir em Notas rápidas' (quick)."""
+    n = get_object_or_404(Note, pk=pk, user=request.user)
+    fields = []
+    if "pinned" in request.POST:
+        n.pinned = request.POST.get("pinned") in ("1", "true", "on")
+        fields.append("pinned")
+    if "quick" in request.POST:
+        n.show_in_quick = request.POST.get("quick") in ("1", "true", "on")
+        fields.append("show_in_quick")
+    if fields:
+        n.save(update_fields=fields + ["updated_at"])
+    return JsonResponse(_note_json(n))
+
+
+@intranet_required
+@require_POST
+def note_trash(request, pk):
+    n = get_object_or_404(Note, pk=pk, user=request.user)
+    n.trashed_at = timezone.now()
+    n.save(update_fields=["trashed_at", "updated_at"])
+    return JsonResponse(_note_json(n))
+
+
+@intranet_required
+@require_POST
+def note_restore(request, pk):
+    n = get_object_or_404(Note, pk=pk, user=request.user)
+    n.trashed_at = None
+    n.save(update_fields=["trashed_at", "updated_at"])
+    return JsonResponse(_note_json(n))
+
+
+@intranet_required
+@require_POST
+def note_delete(request, pk):
+    """Exclui a nota definitivamente (só o dono)."""
+    get_object_or_404(Note, pk=pk, user=request.user).delete()
+    return JsonResponse({"ok": True})
 
 
 @intranet_required

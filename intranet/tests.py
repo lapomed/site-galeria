@@ -1177,3 +1177,120 @@ class DashboardCustomizationTests(TestCase):
         self.assertIn(reverse("intranet:calendar"), h)          # calendário clicável
         # avatar leva à edição do membro (gestor pode editar 'equipe')
         self.assertIn("/intranet/conteudo/equipe/", h)
+
+
+class AppWidgetsTests(TestCase):
+    """Widgets estilo app: relógio analógico, calculadora e Notes (completo)."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.a = User.objects.create_user("na", password="x")
+        IntranetAccess.objects.create(user=cls.a, is_manager=True)
+        cls.b = User.objects.create_user("nb", password="x")
+        IntranetAccess.objects.create(user=cls.b, is_manager=True)
+
+    def setUp(self):
+        self.client.force_login(self.a)
+
+    # --- catálogo ---
+    def test_new_app_widgets_in_catalog(self):
+        import intranet.dashboard_widgets as dw
+        for k in ("relogio-analogico", "calculadora", "notes"):
+            self.assertIn(k, dw.CORE_WIDGETS)
+
+    # --- modelo ---
+    def test_note_defaults_and_ordering_pinned_first(self):
+        from .models import Note
+        old = Note.objects.create(user=self.a, title="Antiga", body="x")
+        new = Note.objects.create(user=self.a, title="Nova", body="y")
+        pinned = Note.objects.create(user=self.a, title="Fixada", body="z", pinned=True)
+        self.assertFalse(old.pinned)
+        self.assertFalse(old.show_in_quick)
+        self.assertIsNone(old.trashed_at)
+        labels = list(Note.objects.filter(user=self.a).values_list("title", flat=True))
+        self.assertEqual(labels[0], "Fixada")  # fixada vem primeiro
+
+    # --- endpoints ---
+    def test_note_create_returns_id_scoped_to_user(self):
+        from .models import Note
+        r = self.client.post(reverse("intranet:note_create"))
+        self.assertEqual(r.status_code, 200)
+        nid = r.json()["id"]
+        n = Note.objects.get(pk=nid)
+        self.assertEqual(n.user, self.a)
+
+    def test_note_save_autosaves_title_body_owner_only(self):
+        from .models import Note
+        n = Note.objects.create(user=self.a, title="", body="")
+        self.client.post(reverse("intranet:note_save", args=[n.pk]),
+                         {"title": "Reunião", "body": "- [ ] ligar\n- [x] enviar e-mail"})
+        n.refresh_from_db()
+        self.assertEqual(n.title, "Reunião")
+        self.assertIn("- [x] enviar", n.body)
+        # outro usuário não salva na minha nota
+        self.client.force_login(self.b)
+        self.client.post(reverse("intranet:note_save", args=[n.pk]), {"title": "HACK", "body": "x"})
+        n.refresh_from_db()
+        self.assertEqual(n.title, "Reunião")
+
+    def test_note_snippet_strips_checklist_markers(self):
+        from .models import Note
+        n = Note.objects.create(user=self.a, body="- [x] feito\n- [ ] pendente")
+        self.assertEqual(n.snippet(), "feito pendente")
+
+    def test_note_flag_toggles_pinned_and_quick(self):
+        from .models import Note
+        n = Note.objects.create(user=self.a, title="N")
+        self.client.post(reverse("intranet:note_flag", args=[n.pk]), {"pinned": "1"})
+        n.refresh_from_db(); self.assertTrue(n.pinned)
+        self.client.post(reverse("intranet:note_flag", args=[n.pk]), {"pinned": "0", "quick": "1"})
+        n.refresh_from_db()
+        self.assertFalse(n.pinned)
+        self.assertTrue(n.show_in_quick)
+
+    def test_note_trash_restore_delete(self):
+        from .models import Note
+        n = Note.objects.create(user=self.a, title="N")
+        self.client.post(reverse("intranet:note_trash", args=[n.pk]))
+        n.refresh_from_db(); self.assertIsNotNone(n.trashed_at)
+        self.client.post(reverse("intranet:note_restore", args=[n.pk]))
+        n.refresh_from_db(); self.assertIsNone(n.trashed_at)
+        self.client.post(reverse("intranet:note_delete", args=[n.pk]))
+        self.assertFalse(Note.objects.filter(pk=n.pk).exists())
+
+    def test_note_delete_owner_only(self):
+        from .models import Note
+        n = Note.objects.create(user=self.a, title="N")
+        self.client.force_login(self.b)
+        self.client.post(reverse("intranet:note_delete", args=[n.pk]))
+        self.assertTrue(Note.objects.filter(pk=n.pk).exists())
+
+    def test_notes_data_lists_own_notes_with_trashed_flag(self):
+        from .models import Note
+        Note.objects.create(user=self.a, title="Ativa")
+        t = Note.objects.create(user=self.a, title="Lixo")
+        t.trashed_at = timezone.now(); t.save()
+        Note.objects.create(user=self.b, title="De outro")
+        data = self.client.get(reverse("intranet:notes_data")).json()["notes"]
+        titles = {n["title"]: n["trashed"] for n in data}
+        self.assertEqual(titles, {"Ativa": False, "Lixo": True})  # só do usuário a
+
+    # --- integração com Notas rápidas + tile ---
+    def test_quick_pinned_notes_in_context_only_flagged_active(self):
+        from .models import Note, DashboardLayout
+        Note.objects.create(user=self.a, title="No painel", show_in_quick=True)
+        Note.objects.create(user=self.a, title="Comum")
+        trashed = Note.objects.create(user=self.a, title="Marcada mas na lixeira", show_in_quick=True)
+        trashed.trashed_at = timezone.now(); trashed.save()
+        DashboardLayout.objects.create(user=self.a, order=["notas", "notes"])
+        ctx = self.client.get(reverse("intranet:dashboard")).context
+        quick_titles = [n.title for n in ctx["quick_pinned"]]
+        self.assertEqual(quick_titles, ["No painel"])
+
+    def test_notes_tile_renders_recent_and_opens_app(self):
+        from .models import Note, DashboardLayout
+        Note.objects.create(user=self.a, title="Primeira nota")
+        DashboardLayout.objects.create(user=self.a, order=["notes", "calculadora"])
+        h = self.client.get(reverse("intranet:dashboard")).content.decode()
+        self.assertIn("Primeira nota", h)
+        self.assertIn('data-openapp="notes"', h)       # tile abre o app Notes
+        self.assertIn('data-openapp="calc"', h)        # calculadora abre o app

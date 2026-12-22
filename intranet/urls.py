@@ -16,6 +16,14 @@ urlpatterns = [
     path("painel/atalho/ordem/", views.shortcut_reorder, name="shortcut_reorder"),
     path("painel/atalho/<int:pk>/salvar/", views.shortcut_save, name="shortcut_save"),
     path("painel/atalho/<int:pk>/excluir/", views.shortcut_delete, name="shortcut_delete"),
+    # App Notes
+    path("painel/notes/dados/", views.notes_data, name="notes_data"),
+    path("painel/notes/criar/", views.note_create, name="note_create"),
+    path("painel/notes/<int:pk>/salvar/", views.note_save, name="note_save"),
+    path("painel/notes/<int:pk>/flag/", views.note_flag, name="note_flag"),
+    path("painel/notes/<int:pk>/lixeira/", views.note_trash, name="note_trash"),
+    path("painel/notes/<int:pk>/restaurar/", views.note_restore, name="note_restore"),
+    path("painel/notes/<int:pk>/excluir/", views.note_delete, name="note_delete"),
 
     # Mural coletivo do painel
     path("mural/novo/", views.mural_post, name="mural_post"),

@@ -1,0 +1,17 @@
+<div class="clk-wrap">
+  <svg class="clk-face" viewBox="0 0 100 100" aria-label="Relógio analógico">
+    <circle cx="50" cy="50" r="48" fill="#fff" stroke="#e7e9ee" stroke-width="2"/>
+    {% for i in "123456789012"|make_list %}
+    <line class="clk-tick-h" x1="50" y1="4" x2="50" y2="10"
+          style="transform:rotate(calc({{ forloop.counter0 }}*30deg));transform-origin:50px 50px"/>
+    {% endfor %}
+    <text x="50" y="19" class="clk-num">12</text>
+    <text x="84" y="54" class="clk-num">3</text>
+    <text x="50" y="90" class="clk-num">6</text>
+    <text x="16" y="54" class="clk-num">9</text>
+    <line class="clk-h" x1="50" y1="53" x2="50" y2="30"/>
+    <line class="clk-m" x1="50" y1="55" x2="50" y2="17"/>
+    <line class="clk-s" x1="50" y1="60" x2="50" y2="13"/>
+    <circle class="clk-pin" cx="50" cy="50" r="2.4"/>
+  </svg>
+</div>

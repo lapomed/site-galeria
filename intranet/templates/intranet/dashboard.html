@@ -115,6 +115,95 @@
   .dw-picon.on{border-color:#caa300;color:#caa300;background:#fff8e1}
   .dw-pop .fld{width:100%;border:1px solid #e7e9ee;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:4px}
   .dw-pop .done{width:100%;background:#caa300;color:#1f2733;font-weight:700;border:0;border-radius:999px;padding:9px;cursor:pointer;font-size:13px}
+  /* ---- Relógio analógico ---- */
+  .clk-wrap{height:100%;display:flex;align-items:center;justify-content:center}
+  .clk-face{height:100%;width:auto;aspect-ratio:1/1;max-width:100%}
+  .clk-tick-h{stroke:#c7ccd4;stroke-width:1.5}
+  .clk-num{font-family:'Cinzel',serif;font-size:11px;fill:#1f2733;text-anchor:middle;dominant-baseline:middle}
+  .clk-h,.clk-m,.clk-s{transform-origin:50px 50px;stroke-linecap:round}
+  .clk-h{stroke:#1f2733;stroke-width:3.6}
+  .clk-m{stroke:#1f2733;stroke-width:2.4}
+  .clk-s{stroke:#f0a020;stroke-width:1.2}
+  .clk-pin{fill:#f0a020}
+  /* ---- Calculadora: tile ---- */
+  .calc-tile{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:7px;background:#1c1c1e;border:0;border-radius:16px;padding:12px;cursor:pointer;position:relative}
+  .calc-tile-disp{color:#fff;font-size:22px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+  .calc-tile-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;flex:1}
+  .calc-tile-grid .k{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#333;color:#fff;font-size:12px;font-style:normal;aspect-ratio:1}
+  .calc-tile-grid .k.dim{background:#a5a5a5;color:#1c1c1e}
+  .calc-tile-grid .k.op{background:#f0a020}
+  .calc-tile-hint{position:absolute;top:9px;left:11px;color:#8e8e93;font-size:10px}
+  /* ---- Overlay de app (modal) ---- */
+  .app-ov{position:fixed;inset:0;z-index:80;background:rgba(16,24,40,.5);display:none;align-items:center;justify-content:center;padding:18px}
+  .app-ov.open{display:flex}
+  /* ---- Calculadora: app ---- */
+  .calc-app{width:300px;max-width:100%;background:#1c1c1e;border-radius:28px;padding:16px 18px 20px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6)}
+  .calc-apptop{display:flex;justify-content:space-between;align-items:center}
+  .calc-apptop h4{color:#fff;font-family:'Cinzel',serif;font-size:14px}
+  .calc-x{color:#8e8e93;background:0;border:0;font-size:22px;cursor:pointer;line-height:1}
+  .calc-screen{color:#fff;font-size:44px;font-weight:300;text-align:right;padding:16px 6px 10px;min-height:70px;overflow:hidden;font-variant-numeric:tabular-nums;word-break:break-all}
+  .calc-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .calc-keys button{border:0;border-radius:50%;aspect-ratio:1;font-size:22px;color:#fff;background:#333;cursor:pointer;display:flex;align-items:center;justify-content:center;user-select:none}
+  .calc-keys button:active{filter:brightness(1.35)}
+  .calc-keys .fn{background:#a5a5a5;color:#1c1c1e}
+  .calc-keys .op{background:#f0a020}
+  .calc-keys .op.on{background:#fff;color:#f0a020}
+  .calc-keys .zero{grid-column:span 2;aspect-ratio:auto;border-radius:999px;justify-content:flex-start;padding-left:28px}
+  /* ---- Notes: tile + notas rápidas marcadas ---- */
+  .nt-tile{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+  .nt-tile-list{list-style:none;display:flex;flex-direction:column;gap:6px;flex:1;overflow:auto;margin:0;padding:0}
+  .nt-tile-item{display:flex;flex-direction:column;gap:1px;padding:7px 28px 7px 10px;background:#fffbe9;border:1px solid #f3ecc9;border-radius:10px;cursor:pointer;position:relative}
+  .nt-tile-item:hover{border-color:#caa300}
+  .nt-pin{position:absolute;top:8px;right:9px;color:#caa300;font-size:10px}
+  .nt-tile-ttl{font-size:13px;font-weight:600;color:#1f2733;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nt-tile-snip{font-size:11px;color:#9aa4b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nt-tile-open{background:#fff8e1;color:#8a6d00;border:1px dashed #e4d08a;border-radius:10px;padding:7px;font-size:12px;font-weight:700;cursor:pointer}
+  .nt-tile-open:hover{background:#fdf2c8}
+  .nt-quick{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+  .nt-quick-item{display:flex;align-items:center;gap:7px;padding:5px 9px;background:#fffbe9;border:1px solid #f3ecc9;border-radius:9px;cursor:pointer;font-size:12px}
+  .nt-quick-item i{color:#caa300}
+  .nt-quick-ttl{font-weight:600;color:#1f2733;white-space:nowrap}
+  .nt-quick-snip{color:#9aa4b2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+  /* ---- Notes: app ---- */
+  .nt-app{position:relative;width:880px;max-width:100%;height:80vh;max-height:640px;background:#fff;border-radius:22px;overflow:hidden;display:flex;box-shadow:0 30px 80px -20px rgba(0,0,0,.5)}
+  .nt-side{width:280px;flex-shrink:0;border-right:1px solid #eceef1;display:flex;flex-direction:column;background:#faf9f6}
+  .nt-side-top{padding:14px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid #eceef1}
+  .nt-side-head{display:flex;align-items:center;justify-content:space-between}
+  .nt-side-head h4{font-family:'Cinzel',serif;font-size:16px;color:#1f2733}
+  .nt-new{background:#caa300;color:#1f2733;border:0;border-radius:999px;width:30px;height:30px;font-size:15px;cursor:pointer}
+  .nt-search{border:1px solid #e7e9ee;border-radius:10px;padding:7px 10px;font-size:13px;width:100%}
+  .nt-tabs{display:flex;gap:6px}
+  .nt-tabs button{flex:1;border:1px solid #e7e9ee;background:#fff;border-radius:9px;padding:5px;font-size:12px;cursor:pointer;color:#6b7482}
+  .nt-tabs button.on{background:#1f2733;color:#fff;border-color:#1f2733}
+  .nt-list{flex:1;overflow:auto;padding:8px;margin:0;list-style:none}
+  .nt-li{padding:9px 11px;border-radius:12px;cursor:pointer;margin-bottom:4px;border:1px solid transparent}
+  .nt-li:hover{background:#f1efe8}
+  .nt-li.on{background:#fff;border-color:#e4d08a;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .nt-li .t{font-size:13px;font-weight:600;color:#1f2733;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nt-li .t i{color:#caa300;font-size:10px}
+  .nt-li .m{font-size:11px;color:#9aa4b2;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nt-empty-list{padding:24px 12px;text-align:center;color:#b3bac4;font-size:13px}
+  .nt-main{flex:1;display:flex;flex-direction:column;min-width:0}
+  .nt-main-top{display:flex;align-items:center;gap:4px;padding:10px 48px 10px 14px;border-bottom:1px solid #eceef1}
+  .nt-main-top .sp{flex:1}
+  .nt-tool{background:0;border:0;color:#6b7482;font-size:15px;cursor:pointer;width:34px;height:34px;border-radius:9px}
+  .nt-tool:hover{background:#f3f4f6;color:#1f2733}
+  .nt-tool.on{color:#caa300}
+  .nt-tool.danger:hover{color:#ff453a}
+  .nt-ttl{border:0;outline:0;background:0;font-family:'Cinzel',serif;font-size:21px;color:#1f2733;padding:14px 20px 2px;width:100%}
+  .nt-updated{padding:2px 20px 8px;font-size:11px;color:#b3bac4;text-align:center}
+  .nt-content{flex:1;min-height:0;overflow:auto;padding:4px 20px 20px}
+  .nt-body{border:0;outline:0;resize:none;width:100%;height:100%;min-height:200px;font-size:14px;line-height:1.65;color:#39424e;background:0;font-family:inherit}
+  .nt-render{font-size:14px;line-height:1.7;color:#39424e}
+  .nt-render .ln{white-space:pre-wrap;word-break:break-word;min-height:1.2em}
+  .nt-chk{display:flex;align-items:flex-start;gap:9px;cursor:pointer;padding:1px 0}
+  .nt-chk .box{width:19px;height:19px;flex-shrink:0;border:2px solid #c7ccd4;border-radius:50%;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff}
+  .nt-chk.done .box{background:#caa300;border-color:#caa300}
+  .nt-chk.done .txt{color:#aab0b9;text-decoration:line-through}
+  .nt-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#b3bac4;gap:12px;text-align:center}
+  .nt-empty i{font-size:34px}
+  @media(max-width:720px){.nt-app{flex-direction:column;height:88vh;max-height:none}
+    .nt-side{width:auto;height:42%}.nt-main{height:58%}}
 </style>
 {% endblock %}
 
@@ -180,6 +269,78 @@
 <form id="scSaveForm" method="post" style="display:none">{% csrf_token %}
   <input type="hidden" name="label" id="scfLabel"><input type="hidden" name="color" id="scfColor"><input type="hidden" name="icon" id="scfIcon">
 </form>
+
+{# ======== App Calculadora (modal) ======== #}
+<div class="app-ov" id="calcModal">
+  <div class="calc-app" role="dialog" aria-label="Calculadora">
+    <div class="calc-apptop"><h4>Calculadora</h4><button type="button" class="calc-x" data-closeapp>&times;</button></div>
+    <div class="calc-screen" id="calcScreen">0</div>
+    <div class="calc-keys">
+      <button type="button" class="fn" data-k="clear">AC</button>
+      <button type="button" class="fn" data-k="neg">±</button>
+      <button type="button" class="fn" data-k="pct">%</button>
+      <button type="button" class="op" data-k="op" data-op="÷">÷</button>
+      <button type="button" data-k="d" data-d="7">7</button>
+      <button type="button" data-k="d" data-d="8">8</button>
+      <button type="button" data-k="d" data-d="9">9</button>
+      <button type="button" class="op" data-k="op" data-op="×">×</button>
+      <button type="button" data-k="d" data-d="4">4</button>
+      <button type="button" data-k="d" data-d="5">5</button>
+      <button type="button" data-k="d" data-d="6">6</button>
+      <button type="button" class="op" data-k="op" data-op="−">−</button>
+      <button type="button" data-k="d" data-d="1">1</button>
+      <button type="button" data-k="d" data-d="2">2</button>
+      <button type="button" data-k="d" data-d="3">3</button>
+      <button type="button" class="op" data-k="op" data-op="+">+</button>
+      <button type="button" class="zero" data-k="d" data-d="0">0</button>
+      <button type="button" data-k="dot">,</button>
+      <button type="button" class="op" data-k="eq">=</button>
+    </div>
+  </div>
+</div>
+
+{# ======== App Notes (modal) ======== #}
+<div class="app-ov" id="notesModal">
+  <div class="nt-app" role="dialog" aria-label="Notes">
+    <div class="nt-side">
+      <div class="nt-side-top">
+        <div class="nt-side-head"><h4>Notes</h4>
+          <button type="button" class="nt-new" id="ntNew" title="Nova nota">＋</button></div>
+        <input type="search" class="nt-search" id="ntSearch" placeholder="Buscar notas…">
+        <div class="nt-tabs">
+          <button type="button" class="on" data-tab="active">Notas</button>
+          <button type="button" data-tab="trash"><i class="fa-solid fa-trash-can"></i> Lixeira</button>
+        </div>
+      </div>
+      <ul class="nt-list" id="ntList"></ul>
+    </div>
+    <div class="nt-main" id="ntMain">
+      <div class="nt-empty" id="ntEmpty"><i class="fa-solid fa-pen-to-square"></i><p>Selecione ou crie uma nota.</p></div>
+      <div id="ntEditor" style="display:none;flex:1;min-height:0;flex-direction:column">
+        <div class="nt-main-top">
+          <button type="button" class="nt-tool" id="ntPin" title="Fixar"><i class="fa-solid fa-thumbtack"></i></button>
+          <button type="button" class="nt-tool" id="ntQuick" title="Exibir em Notas rápidas"><i class="fa-regular fa-star"></i></button>
+          <button type="button" class="nt-tool" id="ntCheck" title="Adicionar item de lista"><i class="fa-solid fa-square-check"></i></button>
+          <button type="button" class="nt-tool" id="ntEditToggle" title="Editar texto"><i class="fa-solid fa-pen"></i></button>
+          <span class="sp"></span>
+          <button type="button" class="nt-tool danger" id="ntTrash" title="Mover p/ lixeira"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+        <input type="text" class="nt-ttl" id="ntTitle" placeholder="Título">
+        <div class="nt-updated" id="ntUpdated"></div>
+        <div class="nt-content">
+          <div class="nt-render" id="ntRender"></div>
+          <textarea class="nt-body" id="ntBody" placeholder="Comece a escrever…" style="display:none"></textarea>
+        </div>
+        <div class="nt-main-top" id="ntTrashBar" style="display:none;border-top:1px solid #eceef1;border-bottom:0">
+          <span class="sp"></span>
+          <button type="button" class="nt-tool" id="ntRestore" title="Restaurar"><i class="fa-solid fa-rotate-left"></i></button>
+          <button type="button" class="nt-tool danger" id="ntDelete" title="Excluir definitivamente"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="calc-x" data-closeapp style="position:absolute;top:14px;right:18px;color:#9aa4b2">&times;</button>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -330,6 +491,176 @@
         wx.querySelector('i').className='fa-solid '+ic; wx.querySelector('.temp').textContent=Math.round(c.temperature_2m)+'°'; wx.querySelector('.desc').textContent=desc;
       }).catch(function(){wx.querySelector('.desc').textContent='Indisponível';});
   }
+
+  // ---- Relógio analógico ----
+  var faces=document.querySelectorAll('.clk-face');
+  if(faces.length){
+    function atick(){var n=new Date(),s=n.getSeconds(),m=n.getMinutes(),h=n.getHours()%12;
+      var sd=s*6, md=m*6+s*0.1, hd=h*30+m*0.5;
+      faces.forEach(function(f){
+        f.querySelector('.clk-s').style.transform='rotate('+sd+'deg)';
+        f.querySelector('.clk-m').style.transform='rotate('+md+'deg)';
+        f.querySelector('.clk-h').style.transform='rotate('+hd+'deg)';});}
+    atick(); setInterval(atick,1000);
+  }
+
+  // ======== Apps em modal ========
+  var calcModal=document.getElementById('calcModal'), notesModal=document.getElementById('notesModal');
+  function openApp(which,el){
+    if(which==='calc'){Calc.reset();calcModal.classList.add('open');}
+    else if(which==='notes'){notesModal.classList.add('open');
+      var id=el&&el.getAttribute('data-note');Notes.open(id?parseInt(id,10):undefined);}
+  }
+  function closeApps(){
+    if(calcModal)calcModal.classList.remove('open');
+    if(notesModal&&notesModal.classList.contains('open')){Notes.flush();notesModal.classList.remove('open');}
+  }
+  document.addEventListener('click',function(e){
+    var o=e.target.closest('[data-openapp]');
+    if(o && !document.body.classList.contains('dw-editing')){e.preventDefault();openApp(o.getAttribute('data-openapp'),o);}
+    if(e.target.closest('[data-closeapp]'))closeApps();
+  });
+  [calcModal,notesModal].forEach(function(ov){if(ov)ov.addEventListener('click',function(e){if(e.target===ov)closeApps();});});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeApps();});
+
+  // ======== Calculadora ========
+  var Calc=(function(){
+    var cur='0', prev=null, op=null, fresh=true;
+    var screen=document.getElementById('calcScreen');
+    if(!screen)return {reset:function(){},digit:function(){},dot:function(){},setOp:function(){},eq:function(){},clear:function(){},neg:function(){},pct:function(){},back:function(){}};
+    function fmt(x){ if(!isFinite(x)||isNaN(x))return 'Erro';
+      var s=(Math.round((x+Number.EPSILON)*1e10)/1e10).toString(); return s.replace('.',','); }
+    function render(){screen.textContent=cur;}
+    function markOp(o){document.querySelectorAll('#calcModal .op').forEach(function(b){b.classList.toggle('on',!!o&&b.dataset.op===o);});}
+    function val(){return parseFloat(cur.replace(',','.'))||0;}
+    function setVal(x){cur=fmt(x);render();}
+    function compute(){var a=prev,b=val();
+      if(op==='+')return a+b; if(op==='−')return a-b; if(op==='×')return a*b;
+      if(op==='÷')return b===0?NaN:a/b; return b;}
+    return {
+      reset:function(){cur='0';prev=null;op=null;fresh=true;markOp(null);render();},
+      clear:function(){this.reset();},
+      digit:function(d){if(cur==='Erro')this.reset();if(fresh||cur==='0'){cur=d;fresh=false;}else if(cur.replace(/[,-]/g,'').length<12){cur+=d;}render();},
+      dot:function(){if(fresh){cur='0,';fresh=false;}else if(cur.indexOf(',')<0){cur+=',';}render();},
+      setOp:function(o){if(op&&!fresh){var r=compute();setVal(r);prev=r;}else{prev=val();}op=o;fresh=true;markOp(o);},
+      eq:function(){if(op===null)return;setVal(compute());prev=null;op=null;fresh=true;markOp(null);},
+      neg:function(){setVal(val()*-1);},
+      pct:function(){setVal(val()/100);},
+      back:function(){if(fresh)return;cur=cur.length>1?cur.slice(0,-1):'0';if(cur==='-')cur='0';render();}
+    };
+  })();
+  document.querySelectorAll('#calcModal [data-k]').forEach(function(b){
+    b.addEventListener('click',function(){var k=b.dataset.k;
+      if(k==='d')Calc.digit(b.dataset.d); else if(k==='dot')Calc.dot();
+      else if(k==='op')Calc.setOp(b.dataset.op); else if(k==='eq')Calc.eq();
+      else if(k==='clear')Calc.clear(); else if(k==='neg')Calc.neg(); else if(k==='pct')Calc.pct();});
+  });
+  document.addEventListener('keydown',function(e){
+    if(!calcModal||!calcModal.classList.contains('open'))return;
+    var k=e.key;
+    if(k>='0'&&k<='9')Calc.digit(k);
+    else if(k===','||k==='.')Calc.dot();
+    else if(k==='+')Calc.setOp('+'); else if(k==='-')Calc.setOp('−');
+    else if(k==='*')Calc.setOp('×'); else if(k==='/'){e.preventDefault();Calc.setOp('÷');}
+    else if(k==='Enter'||k==='='){e.preventDefault();Calc.eq();}
+    else if(k==='%')Calc.pct(); else if(k==='Backspace')Calc.back();
+  });
+
+  // ======== App Notes ========
+  var Notes=(function(){
+    var NB='/intranet/painel/notes/', DATA="{% url 'intranet:notes_data' %}";
+    var list=document.getElementById('ntList'), search=document.getElementById('ntSearch'),
+        empty=document.getElementById('ntEmpty'), editor=document.getElementById('ntEditor'),
+        elTitle=document.getElementById('ntTitle'), elBody=document.getElementById('ntBody'),
+        elRender=document.getElementById('ntRender'), elUpdated=document.getElementById('ntUpdated'),
+        elPin=document.getElementById('ntPin'), elQuick=document.getElementById('ntQuick'),
+        elTrashBar=document.getElementById('ntTrashBar'), elToggle=document.getElementById('ntEditToggle');
+    if(!list)return {open:function(){},flush:function(){}};
+    var notes=[], curId=null, tab='active', editMode=false, saveTimer=null;
+    function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML;}
+    function cur(){for(var i=0;i<notes.length;i++)if(notes[i].id===curId)return notes[i];return null;}
+    function post(url,fd){return fetch(url,{method:'POST',headers:{'X-CSRFToken':csrf()},body:fd||null});}
+    function fetchAll(sel){return fetch(DATA).then(function(r){return r.json();}).then(function(d){
+      notes=d.notes||[]; if(sel!==undefined)curId=sel; renderList(); renderEditor();});}
+    function visible(){var q=(search.value||'').toLowerCase();
+      return notes.filter(function(n){
+        if(tab==='active'&&n.trashed)return false;
+        if(tab==='trash'&&!n.trashed)return false;
+        if(q)return ((n.title||'')+' '+(n.body||'')).toLowerCase().indexOf(q)>=0;
+        return true;});}
+    function snippet(n){return (n.body||'').replace(/- \[[ xX]\] /g,'').replace(/\n/g,' ').trim().slice(0,42);}
+    function renderList(){var rows=visible();
+      if(!rows.length){list.innerHTML='<li class="nt-empty-list">'+(tab==='trash'?'Lixeira vazia.':'Nenhuma nota.')+'</li>';return;}
+      list.innerHTML=rows.map(function(n){
+        return '<li class="nt-li'+(n.id===curId?' on':'')+'" data-id="'+n.id+'">'+
+          '<div class="t">'+(n.pinned?'<i class="fa-solid fa-thumbtack"></i>':'')+esc(n.title||'(sem título)')+'</div>'+
+          '<div class="m">'+esc(n.updated)+' · '+(esc(snippet(n))||'—')+'</div></li>';}).join('');}
+    function renderEditor(){var n=cur();
+      if(n&&((tab==='active'&&n.trashed)||(tab==='trash'&&!n.trashed))){curId=null;n=null;}
+      if(!n){empty.style.display='';editor.style.display='none';return;}
+      empty.style.display='none';editor.style.display='flex';
+      elTitle.value=n.title||''; elBody.value=n.body||''; elUpdated.textContent='Editada em '+n.updated;
+      elPin.classList.toggle('on',!!n.pinned);
+      elQuick.classList.toggle('on',!!n.quick);
+      elQuick.querySelector('i').className=n.quick?'fa-solid fa-star':'fa-regular fa-star';
+      elTitle.readOnly=!!n.trashed; elTrashBar.style.display=n.trashed?'flex':'none';
+      editMode=false; applyMode();}
+    function applyMode(){var n=cur();
+      if(editMode&&n&&!n.trashed){elBody.style.display='';elRender.style.display='none';}
+      else{renderRead();elBody.style.display='none';elRender.style.display='';}
+      elToggle.classList.toggle('on',editMode);}
+    function renderRead(){var n=cur(); if(!n){elRender.innerHTML='';return;}
+      elRender.innerHTML=(n.body||'').split('\n').map(function(ln,i){
+        var m=ln.match(/^(\s*)- \[([ xX])\] (.*)$/);
+        if(m){var done=m[2].toLowerCase()==='x';
+          return '<div class="nt-chk'+(done?' done':'')+'" data-line="'+i+'"><span class="box">'+(done?'<i class="fa-solid fa-check"></i>':'')+'</span><span class="txt">'+esc(m[3])+'</span></div>';}
+        return '<div class="ln">'+(esc(ln)||'&nbsp;')+'</div>';}).join('');}
+    function queueSave(){clearTimeout(saveTimer);saveTimer=setTimeout(doSave,600);}
+    function doSave(){var n=cur(); if(!n)return;
+      n.title=elTitle.value; n.body=elBody.value;
+      var fd=new FormData();fd.append('title',n.title);fd.append('body',n.body);
+      return post(NB+n.id+'/salvar/',fd).then(function(r){return r.json();}).then(function(d){
+        n.updated=d.updated; elUpdated.textContent='Editada em '+d.updated; renderList();});}
+    function flush(){clearTimeout(saveTimer);var n=cur();
+      if(n&&!n.trashed&&(elTitle.value!==n.title||elBody.value!==n.body))doSave();}
+
+    list.addEventListener('click',function(e){var li=e.target.closest('[data-id]');if(!li)return;
+      flush();curId=parseInt(li.dataset.id,10);renderList();renderEditor();});
+    search.addEventListener('input',renderList);
+    document.querySelectorAll('.nt-tabs button').forEach(function(b){b.addEventListener('click',function(){
+      flush();document.querySelectorAll('.nt-tabs button').forEach(function(x){x.classList.toggle('on',x===b);});
+      tab=b.dataset.tab;curId=null;renderList();renderEditor();});});
+    document.getElementById('ntNew').addEventListener('click',function(){flush();
+      post(NB+'criar/').then(function(r){return r.json();}).then(function(n){
+        tab='active';document.querySelectorAll('.nt-tabs button').forEach(function(x){x.classList.toggle('on',x.dataset.tab==='active');});
+        search.value='';fetchAll(n.id).then(function(){editMode=true;applyMode();elTitle.focus();});});});
+    elTitle.addEventListener('input',queueSave);
+    elBody.addEventListener('input',queueSave);
+    elToggle.addEventListener('click',function(){var n=cur();if(!n||n.trashed)return;editMode=!editMode;applyMode();if(editMode)elBody.focus();});
+    document.getElementById('ntCheck').addEventListener('click',function(){var n=cur();if(!n||n.trashed)return;
+      editMode=true;applyMode();var v=elBody.value;
+      elBody.value=(v&&v.slice(-1)!=='\n'?v+'\n':v)+'- [ ] ';elBody.focus();queueSave();});
+    elPin.addEventListener('click',function(){var n=cur();if(!n)return;
+      var fd=new FormData();fd.append('pinned',n.pinned?'0':'1');post(NB+n.id+'/flag/',fd).then(function(){fetchAll(curId);});});
+    elQuick.addEventListener('click',function(){var n=cur();if(!n)return;
+      var fd=new FormData();fd.append('quick',n.quick?'0':'1');
+      post(NB+n.id+'/flag/',fd).then(function(r){return r.json();}).then(function(d){n.quick=d.quick;renderEditor();});});
+    document.getElementById('ntTrash').addEventListener('click',function(){var n=cur();if(!n)return;
+      flush();post(NB+n.id+'/lixeira/').then(function(){curId=null;fetchAll();});});
+    document.getElementById('ntRestore').addEventListener('click',function(){var n=cur();if(!n)return;
+      post(NB+n.id+'/restaurar/').then(function(){curId=null;fetchAll();});});
+    document.getElementById('ntDelete').addEventListener('click',function(){var n=cur();if(!n)return;
+      if(!confirm('Excluir esta nota definitivamente?'))return;
+      post(NB+n.id+'/excluir/').then(function(){curId=null;fetchAll();});});
+    elRender.addEventListener('click',function(e){var row=e.target.closest('[data-line]');if(!row)return;
+      var n=cur();if(!n||n.trashed)return;var i=parseInt(row.dataset.line,10);var lines=(n.body||'').split('\n');
+      lines[i]=lines[i].replace(/^(\s*- \[)([ xX])(\])/,function(_,a,c,b){return a+(c.toLowerCase()==='x'?' ':'x')+b;});
+      n.body=lines.join('\n');elBody.value=n.body;renderRead();
+      var fd=new FormData();fd.append('title',n.title||'');fd.append('body',n.body);
+      post(NB+n.id+'/salvar/',fd).then(function(r){return r.json();}).then(function(d){n.updated=d.updated;});});
+
+    return {open:function(id){fetchAll(id!==undefined?id:curId);},flush:flush};
+  })();
 })();
 </script>
 {% endblock %}

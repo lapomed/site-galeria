@@ -478,6 +478,40 @@ class UserLink(models.Model):
         return self.label
 
 
+class Note(models.Model):
+    """Nota do app 'Notes' (estilo Apple Notes), por usuário.
+
+    Checklists são linhas `- [ ] ` / `- [x] ` dentro de ``body`` (renderizadas como
+    caixas marcáveis no app). Lixeira = soft delete via ``trashed_at``.
+    ``show_in_quick`` faz a nota aparecer também no widget 'Notas rápidas'.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, related_name="notes", on_delete=models.CASCADE,
+    )
+    title = models.CharField(max_length=200, blank=True, verbose_name="Título")
+    body = models.TextField(blank=True, verbose_name="Conteúdo")
+    pinned = models.BooleanField(default=False, verbose_name="Fixada")
+    show_in_quick = models.BooleanField(default=False, verbose_name="Exibir em Notas rápidas")
+    trashed_at = models.DateTimeField(null=True, blank=True, verbose_name="Enviada à lixeira em")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-pinned", "-updated_at", "-id"]
+        verbose_name = "Nota"
+        verbose_name_plural = "Notas"
+
+    def __str__(self):
+        return self.title or "(sem título)"
+
+    def snippet(self, length=60):
+        """Prévia do corpo sem os marcadores de checklist, em uma linha."""
+        import re
+        text = re.sub(r"- \[[ xX]\] ", "", self.body or "")
+        text = " ".join(text.split())
+        return text[:length]
+
+
 class UserShortcut(models.Model):
     """Atalho do widget 'Atalhos' do painel (por usuário). Interno (target de um
     catálogo de telas) ou externo (URL colada). Cor e ícone editáveis."""

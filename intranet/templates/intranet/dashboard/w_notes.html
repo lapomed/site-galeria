@@ -1,0 +1,20 @@
+<div class="nt-tile">
+  {% if notes_recent %}
+  <ul class="nt-tile-list">
+    {% for n in notes_recent %}
+    <li class="nt-tile-item" data-openapp="notes" data-note="{{ n.pk }}">
+      {% if n.pinned %}<i class="fa-solid fa-thumbtack nt-pin"></i>{% endif %}
+      <span class="nt-tile-ttl">{{ n.title|default:"(sem título)" }}</span>
+      <span class="nt-tile-snip">{{ n.snippet|default:"" }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="dw-muted" style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center">
+    Nenhuma nota ainda.<br>Clique para criar a primeira.
+  </p>
+  {% endif %}
+  <button type="button" class="nt-tile-open" data-openapp="notes">
+    <i class="fa-solid fa-pen-to-square"></i> Abrir Notes
+  </button>
+</div>
