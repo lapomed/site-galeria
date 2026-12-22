@@ -1,8 +1,9 @@
 {% extends 'intranet/base_intranet.html' %}
 {% block title %}Repositório de Arquivos | Intranet{% endblock %}
-{% block page_title %}🗄 Repositório de Arquivos{% endblock %}
+{% block page_title %}<i class="fa-solid fa-box-archive text-lapomed-gold mr-1"></i> Repositório de Arquivos{% endblock %}
 
 {% block extra_head %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
@@ -66,7 +67,7 @@
       {% endif %}
     {% endfor %}
   </nav>
-  <a href="{% url 'repositorio:templates' %}" class="text-sm text-gray-500 hover:text-lapomed-gold">⚙ Modelos de metadados</a>
+  <a href="{% url 'repositorio:templates' %}" class="text-sm text-gray-500 hover:text-lapomed-gold"><i class="fa-solid fa-gear mr-1"></i> Modelos de metadados</a>
 </div>
 
 {# ------------------------------------------------------------------ #}
@@ -84,7 +85,7 @@
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
   <details class="relative">
     <summary class="list-none cursor-pointer inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:border-lapomed-gold">
-      🗂 Nova pasta
+      <i class="fa-solid fa-folder-plus text-lapomed-gold"></i> Nova pasta
     </summary>
     <form method="post" action="{% url 'repositorio:folder_create' %}"
           class="absolute left-0 mt-2 z-20 w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-xl">
@@ -103,7 +104,7 @@
 <div id="repoUploader" data-folder-id="{% if folder %}{{ folder.pk }}{% endif %}" data-part-size="{{ part_size }}"
      class="mb-8 rounded-xl border-2 border-dashed border-gray-300 bg-white {% if not storage_ok %}opacity-60 pointer-events-none{% endif %}">
   <div id="dropZone" class="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-    <div class="text-4xl">⬆</div>
+    <div class="text-4xl text-gray-400"><i class="fa-solid fa-cloud-arrow-up"></i></div>
     <p class="text-sm text-gray-600">Arraste arquivos aqui para enviar</p>
     <p class="text-xs text-gray-400">ou</p>
     <label class="inline-flex items-center gap-1 rounded-lg bg-lapomed-gold hover:brightness-95 text-gray-900 font-bold text-sm px-4 py-2 cursor-pointer {% if not storage_ok %}cursor-not-allowed{% endif %}">
@@ -132,7 +133,7 @@
             style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ sub.name }}</span>
     </a>
     <details class="absolute top-0 right-0">
-      <summary class="list-none cursor-pointer text-gray-300 group-hover:text-gray-500 hover:!text-gray-800 px-1 leading-none">⋮</summary>
+      <summary class="list-none cursor-pointer text-gray-300 group-hover:text-gray-500 hover:!text-gray-800 px-1 leading-none"><i class="fa-solid fa-ellipsis-vertical"></i></summary>
       <div class="absolute right-0 mt-1 z-20 w-56 rounded-xl border border-gray-200 bg-white p-3 shadow-xl text-left">
         <form method="post" action="{% url 'repositorio:folder_rename' sub.pk %}" class="mb-2">
           {% csrf_token %}
@@ -159,7 +160,7 @@
   <h2 class="text-xs uppercase tracking-widest text-gray-400 font-semibold">{% if is_search %}Resultados da busca{% else %}Arquivos{% endif %}</h2>
   {# Filtros salvos #}
   <details class="relative">
-    <summary class="list-none cursor-pointer inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:border-lapomed-gold">⭐ Meus filtros</summary>
+    <summary class="list-none cursor-pointer inline-flex items-center gap-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:border-lapomed-gold"><i class="fa-solid fa-star text-lapomed-gold"></i> Meus filtros</summary>
     <div class="absolute right-0 mt-2 z-20 w-72 rounded-xl border border-gray-200 bg-white p-3 shadow-xl text-left">
       {% for v in saved_views %}
       <div class="flex items-center justify-between gap-2 py-1">
@@ -187,7 +188,7 @@
   <div class="relative flex-1" style="min-width:220px">
     <input type="text" name="q" value="{{ q }}" placeholder="Pesquisar em todo o repositório…" autocomplete="off"
            class="w-full rounded-lg border border-gray-300 pl-9 pr-3 py-2 text-sm focus:border-lapomed-gold focus:outline-none">
-    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">🔎</span>
+    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><i class="fa-solid fa-magnifying-glass"></i></span>
   </div>
   <select name="type" class="rounded-lg border border-gray-300 px-2 py-2 text-sm focus:border-lapomed-gold focus:outline-none">
     <option value="">Todos os tipos</option>
@@ -200,18 +201,18 @@
   <input type="hidden" name="sort" value="{{ sort }}">
   <input type="hidden" name="per_page" value="{{ per_page }}">
   <button type="submit" class="rounded-lg bg-gray-900 hover:bg-black text-white text-sm font-medium px-4 py-2">Buscar</button>
-  {% if is_search %}<a href="{% if folder %}{% url 'repositorio:browse' folder.pk %}{% else %}{% url 'repositorio:index' %}{% endif %}" class="text-sm text-gray-500 hover:text-lapomed-gold px-1">✕ limpar</a>{% endif %}
+  {% if is_search %}<a href="{% if folder %}{% url 'repositorio:browse' folder.pk %}{% else %}{% url 'repositorio:index' %}{% endif %}" class="text-sm text-gray-500 hover:text-lapomed-gold px-1"><i class="fa-solid fa-xmark mr-1"></i>limpar</a>{% endif %}
 </form>
 
 {# ---- Seletor de visão (tabela / ícones / galeria), salvo na conta ---- #}
 <div class="flex items-center justify-end mb-3">
   <div class="inline-flex rounded-lg border border-gray-300 overflow-hidden text-base bg-white">
     <a href="?view=table{% if params_no_page %}&{{ params_no_page }}{% endif %}" title="Tabela"
-       class="px-3 py-1.5 border-r border-gray-200 {% if view_mode == 'table' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}">☰</a>
+       class="px-3 py-1.5 border-r border-gray-200 {% if view_mode == 'table' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}"><i class="fa-solid fa-list"></i></a>
     <a href="?view=icons{% if params_no_page %}&{{ params_no_page }}{% endif %}" title="Ícones"
-       class="px-3 py-1.5 border-r border-gray-200 {% if view_mode == 'icons' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}">▦</a>
+       class="px-3 py-1.5 border-r border-gray-200 {% if view_mode == 'icons' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}"><i class="fa-solid fa-border-all"></i></a>
     <a href="?view=gallery{% if params_no_page %}&{{ params_no_page }}{% endif %}" title="Galeria"
-       class="px-3 py-1.5 {% if view_mode == 'gallery' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}">🖼</a>
+       class="px-3 py-1.5 {% if view_mode == 'gallery' %}bg-lapomed-gold text-gray-900{% else %}text-gray-500 hover:bg-gray-50{% endif %}"><i class="fa-solid fa-image"></i></a>
   </div>
 </div>
 
@@ -221,16 +222,16 @@
     <thead class="bg-gray-50 text-xs uppercase tracking-widest text-gray-500">
       <tr>
         <th class="text-left px-4 py-3">
-          <a href="?sort={% if sort == 'name' %}-name{% else %}name{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Nome {% if sort == 'name' %}▲{% elif sort == '-name' %}▼{% endif %}</a>
+          <a href="?sort={% if sort == 'name' %}-name{% else %}name{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Nome {% if sort == 'name' %}<i class="fa-solid fa-caret-up"></i>{% elif sort == '-name' %}<i class="fa-solid fa-caret-down"></i>{% endif %}</a>
         </th>
         <th class="text-left px-4 py-3 hidden sm:table-cell">Tipo</th>
         <th class="text-left px-4 py-3 hidden sm:table-cell">
-          <a href="?sort={% if sort == 'size' %}-size{% else %}size{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Tamanho {% if sort == 'size' %}▲{% elif sort == '-size' %}▼{% endif %}</a>
+          <a href="?sort={% if sort == 'size' %}-size{% else %}size{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Tamanho {% if sort == 'size' %}<i class="fa-solid fa-caret-up"></i>{% elif sort == '-size' %}<i class="fa-solid fa-caret-down"></i>{% endif %}</a>
         </th>
         <th class="text-left px-4 py-3">Status</th>
         {% if is_search %}<th class="text-left px-4 py-3 hidden md:table-cell">Pasta</th>{% endif %}
         <th class="text-left px-4 py-3 hidden md:table-cell">
-          <a href="?sort={% if sort == 'created_at' %}-created_at{% else %}created_at{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Data {% if sort == 'created_at' %}▲{% elif sort == '-created_at' %}▼{% endif %}</a>
+          <a href="?sort={% if sort == 'created_at' %}-created_at{% else %}created_at{% endif %}{% if params_no_sort %}&{{ params_no_sort }}{% endif %}" class="inline-flex items-center gap-1 hover:text-lapomed-gold">Data {% if sort == 'created_at' %}<i class="fa-solid fa-caret-up"></i>{% elif sort == '-created_at' %}<i class="fa-solid fa-caret-down"></i>{% endif %}</a>
         </th>
         <th class="px-4 py-3"></th>
       </tr>
@@ -252,11 +253,11 @@
               {% if f.kind == 'image' %}
                 <img src="{% url 'repositorio:file_raw' f.pk %}" alt="" loading="lazy" class="w-full h-full object-cover">
               {% else %}
-                <span class="text-2xl leading-none">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% elif f.kind == 'pdf' %}📕{% else %}📄{% endif %}</span>
+                <span class="text-2xl leading-none">{% if f.kind == 'map' %}<i class="fa-solid fa-map-location-dot" style="color:#0ea5e9"></i>{% elif f.kind == '3d' %}<i class="fa-solid fa-cube" style="color:#8b5cf6"></i>{% elif f.kind == 'data' %}<i class="fa-solid fa-table-cells" style="color:#16a34a"></i>{% elif f.kind == 'pdf' %}<i class="fa-solid fa-file-pdf" style="color:#ef4444"></i>{% else %}<i class="fa-solid fa-file" style="color:#9ca3af"></i>{% endif %}</span>
               {% endif %}
             </button>
             {% else %}
-            <span class="flex-shrink-0 w-11 h-11 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center text-2xl leading-none">⏳</span>
+            <span class="flex-shrink-0 w-11 h-11 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center text-2xl leading-none"><i class="fa-solid fa-hourglass-half" style="color:#9ca3af"></i></span>
             {% endif %}
             <a href="{% url 'repositorio:file_detail' f.pk %}" class="font-medium text-gray-800 hover:text-lapomed-gold">{{ f.name }}</a>
           </div>
@@ -304,10 +305,10 @@
             {% if f.kind == 'data' %}data-table-url="{% url 'repositorio:file_table' f.pk %}"{% endif %}
             {% if f.kind == 'image' or f.kind == '3d' or f.kind == 'pdf' %}data-raw-url="{% url 'repositorio:file_raw' f.pk %}"{% endif %}>
       {% if f.kind == 'image' %}<img src="{% url 'repositorio:file_raw' f.pk %}" alt="" loading="lazy" class="w-full h-full object-cover">
-      {% else %}<span class="text-4xl leading-none">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% elif f.kind == 'pdf' %}📕{% else %}📄{% endif %}</span>{% endif %}
+      {% else %}<span class="text-4xl leading-none">{% if f.kind == 'map' %}<i class="fa-solid fa-map-location-dot" style="color:#0ea5e9"></i>{% elif f.kind == '3d' %}<i class="fa-solid fa-cube" style="color:#8b5cf6"></i>{% elif f.kind == 'data' %}<i class="fa-solid fa-table-cells" style="color:#16a34a"></i>{% elif f.kind == 'pdf' %}<i class="fa-solid fa-file-pdf" style="color:#ef4444"></i>{% else %}<i class="fa-solid fa-file" style="color:#9ca3af"></i>{% endif %}</span>{% endif %}
     </button>
     {% else %}
-    <span class="w-20 h-20 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center text-4xl leading-none">⏳</span>
+    <span class="w-20 h-20 rounded-xl border border-gray-200 bg-gray-50 flex items-center justify-center text-4xl leading-none"><i class="fa-solid fa-hourglass-half" style="color:#9ca3af"></i></span>
     {% endif %}
     <a href="{% url 'repositorio:file_detail' f.pk %}" class="mt-1 text-xs font-medium text-gray-700 hover:text-lapomed-gold leading-tight break-words w-full px-0.5"
        style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ f.name }}</a>
@@ -335,7 +336,7 @@
         {% if f.kind == 'map' %}data-geo-url="{% url 'repositorio:file_geo' f.pk %}"{% endif %}
         {% if f.kind == 'data' %}data-table-url="{% url 'repositorio:file_table' f.pk %}"{% endif %}
         {% if f.kind == 'image' or f.kind == '3d' or f.kind == 'pdf' %}data-raw-url="{% url 'repositorio:file_raw' f.pk %}"{% endif %}>
-      <span class="gl-thumb">{% if f.kind == 'image' and f.status == 'ready' %}<img src="{% url 'repositorio:file_raw' f.pk %}" loading="lazy" alt="">{% else %}<span class="gl-emoji">{% if f.kind == 'map' %}🗺️{% elif f.kind == '3d' %}🧊{% elif f.kind == 'data' %}📊{% elif f.kind == 'pdf' %}📕{% elif f.status != 'ready' %}⏳{% else %}📄{% endif %}</span>{% endif %}</span>
+      <span class="gl-thumb">{% if f.kind == 'image' and f.status == 'ready' %}<img src="{% url 'repositorio:file_raw' f.pk %}" loading="lazy" alt="">{% else %}<span class="gl-emoji">{% if f.kind == 'map' %}<i class="fa-solid fa-map-location-dot" style="color:#0ea5e9"></i>{% elif f.kind == '3d' %}<i class="fa-solid fa-cube" style="color:#8b5cf6"></i>{% elif f.kind == 'data' %}<i class="fa-solid fa-table-cells" style="color:#16a34a"></i>{% elif f.kind == 'pdf' %}<i class="fa-solid fa-file-pdf" style="color:#ef4444"></i>{% elif f.status != 'ready' %}<i class="fa-solid fa-hourglass-half" style="color:#9ca3af"></i>{% else %}<i class="fa-solid fa-file" style="color:#9ca3af"></i>{% endif %}</span>{% endif %}</span>
       <span class="gl-name">{{ f.name }}</span>
     </button>
     {% empty %}
@@ -641,7 +642,7 @@
 /* ---- Renderizador de preview compartilhado (modal + galeria) ---- */
 (function () {
   "use strict";
-  var KIND_LABEL = { map: '🗺️ Mapa', '3d': '🧊 Modelo 3D', data: '📊 Dados', image: '🖼️ Imagem', pdf: '📕 PDF', other: '📄 Arquivo' };
+  var KIND_LABEL = { map: 'Mapa', '3d': 'Modelo 3D', data: 'Dados', image: 'Imagem', pdf: 'PDF', other: 'Arquivo' };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
@@ -697,7 +698,7 @@
     else if (kind === 'pdf') t.innerHTML = '<iframe src="' + esc(d.rawUrl) + '" class="pv-stage" title="' + esc(name) + '" style="border:0;background:#fff"></iframe>';
     else if (kind === 'map') renderMap(t, d.geoUrl);
     else if (kind === 'data') renderTable(t, d.tableUrl);
-    else t.innerHTML = '<div class="pv-msg"><div style="font-size:3rem;margin-bottom:.5rem">📄</div>Pré-visualização indisponível para este tipo de arquivo.</div>';
+    else t.innerHTML = '<div class="pv-msg"><div style="font-size:3rem;margin-bottom:.5rem"><i class="fa-solid fa-file" style="color:#9ca3af"></i></div>Pré-visualização indisponível para este tipo de arquivo.</div>';
   }
   function dataOf(btn) {
     return { kind: btn.getAttribute('data-kind') || 'other', name: btn.getAttribute('data-name') || '',
@@ -741,7 +742,7 @@
     items.forEach(function (i) { i.classList.remove('sel'); });
     btn.classList.add('sel');
     var d = RP.dataOf(btn), g = btn.getAttribute.bind(btn);
-    if (g('data-ready') !== 'ready') { RP.clearMap(stage); stage.innerHTML = '<div class="pv-msg">⏳ Arquivo ainda em processamento.</div>'; }
+    if (g('data-ready') !== 'ready') { RP.clearMap(stage); stage.innerHTML = '<div class="pv-msg"><i class="fa-solid fa-hourglass-half"></i> Arquivo ainda em processamento.</div>'; }
     else RP.render(stage, d);
     meta.innerHTML = '<h4>' + RP.esc(d.name) + '</h4><dl>' +
       row('Tipo', (RP.KIND_LABEL[d.kind] || '') + ' · ' + RP.esc(g('data-type'))) +
