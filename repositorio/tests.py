@@ -155,6 +155,52 @@ class RepositorioTests(TestCase):
     B2_ENDPOINT="https://s3.example.com", B2_REGION="r",
     B2_KEY_ID="k", B2_APP_KEY="s", B2_BUCKET="b",
 )
+class PaginationTests(TestCase):
+    """Paginação da lista de arquivos (seletor 5/10/15/20/25…)."""
+    @classmethod
+    def setUpTestData(cls):
+        cls.member = User.objects.create_user("pag", password="x")
+        IntranetAccess.objects.create(user=cls.member, menu_repositorio=True)
+        for i in range(12):
+            RepoFile.objects.create(name=f"f{i}.pdf", object_key=f"k/f{i}.pdf", status="ready")
+
+    def setUp(self):
+        self.client.force_login(self.member)
+
+    def test_default_page_size_is_10(self):
+        r = self.client.get(reverse("repositorio:index"))
+        self.assertEqual(len(r.context["page_obj"]), 10)
+        self.assertEqual(r.context["per_page"], 10)
+        self.assertEqual(r.context["page_obj"].paginator.num_pages, 2)
+
+    def test_per_page_option_respected(self):
+        r = self.client.get(reverse("repositorio:index"), {"per_page": 5})
+        self.assertEqual(len(r.context["page_obj"]), 5)
+        self.assertEqual(r.context["per_page"], 5)
+        self.assertEqual(r.context["page_obj"].paginator.num_pages, 3)
+
+    def test_invalid_per_page_falls_back_to_default(self):
+        self.assertEqual(self.client.get(reverse("repositorio:index"), {"per_page": 7}).context["per_page"], 10)
+        self.assertEqual(self.client.get(reverse("repositorio:index"), {"per_page": "x"}).context["per_page"], 10)
+
+    def test_second_page_has_remainder(self):
+        r = self.client.get(reverse("repositorio:index"), {"per_page": 5, "page": 3})
+        self.assertEqual(len(r.context["page_obj"]), 2)  # 12 = 5 + 5 + 2
+        self.assertEqual(r.context["page_obj"].number, 3)
+
+    def test_out_of_range_page_clamps(self):
+        r = self.client.get(reverse("repositorio:index"), {"per_page": 5, "page": 99})
+        self.assertEqual(r.context["page_obj"].number, 3)  # última página
+
+    def test_per_page_options_offered(self):
+        opts = self.client.get(reverse("repositorio:index")).context["per_page_options"]
+        self.assertEqual(opts[:5], [5, 10, 15, 20, 25])
+
+
+@override_settings(
+    B2_ENDPOINT="https://s3.example.com", B2_REGION="r",
+    B2_KEY_ID="k", B2_APP_KEY="s", B2_BUCKET="b",
+)
 class PreviewTests(TestCase):
     """Endpoints de preview na intranet (mapa/3D/imagem/dados) + thumbnails na lista."""
     @classmethod

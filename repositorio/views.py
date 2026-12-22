@@ -1,6 +1,7 @@
 import json
 
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db.models import ProtectedError
 from django.http import JsonResponse, Http404, StreamingHttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -40,14 +41,33 @@ def _unique_public_slug(title, exclude_pk=None):
     return slug
 
 
+PER_PAGE_OPTIONS = [5, 10, 15, 20, 25, 50, 100]
+PER_PAGE_DEFAULT = 10
+
+
+def _paginate(request, qs):
+    """Pagina um queryset conforme ?per_page= e ?page= (com fallbacks seguros)."""
+    try:
+        per_page = int(request.GET.get("per_page", PER_PAGE_DEFAULT))
+    except (TypeError, ValueError):
+        per_page = PER_PAGE_DEFAULT
+    if per_page not in PER_PAGE_OPTIONS:
+        per_page = PER_PAGE_DEFAULT
+    page_obj = Paginator(qs, per_page).get_page(request.GET.get("page"))
+    return page_obj, per_page
+
+
 def _browse(request, folder):
     subfolders = RepoFolder.objects.filter(parent=folder)
     files = RepoFile.objects.filter(folder=folder)
+    page_obj, per_page = _paginate(request, files)
     return render(request, "repositorio/browse.html", {
         "folder": folder,
         "breadcrumb": folder.breadcrumb() if folder else [],
         "subfolders": subfolders,
-        "files": files,
+        "page_obj": page_obj,
+        "per_page": per_page,
+        "per_page_options": PER_PAGE_OPTIONS,
         "templates": MetadataTemplate.objects.all(),
         "part_size": services.settings.B2_PART_SIZE,
         "storage_ok": services.is_configured(),
